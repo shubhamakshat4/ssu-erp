@@ -1,0 +1,1 @@
+Entities, value objects, business rules. Pure: no I/O, no Prisma, no React.

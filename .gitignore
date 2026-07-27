@@ -1,0 +1,48 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# testing
+/coverage
+
+# environment — never commit real connection strings or secrets
+.env
+.env.local
+.env.*.local
+
+# misc
+.DS_Store
+*.pem
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# typescript
+*.tsbuildinfo
+
+# temp artefacts from the boundary verification script
+**/__boundary_check__.ts
+**/__boundary_target__.ts
+
+# agent skill files dropped in by `prisma init`; not part of this project
+.agents/
+.windsurf/
+.claude/skills/
+skills-lock.json
+
+# per-developer agent settings
+.claude/settings.local.json

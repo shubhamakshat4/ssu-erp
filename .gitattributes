@@ -1,0 +1,8 @@
+# Normalise line endings so the repository stays LF regardless of platform.
+* text=auto eol=lf
+
+# Binary and generated artefacts
+*.png binary
+*.jpg binary
+*.pdf binary
+pnpm-lock.yaml linguist-generated=true -diff

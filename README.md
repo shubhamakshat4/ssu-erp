@@ -1,0 +1,82 @@
+# Sri Sri University — NextGen ERP
+
+Release 1: Foundation and Leave Management. A proof of concept, not production —
+but the data model, domain logic and business rules are built to survive into it.
+
+**Demo data only. Never load real employee data into this system.**
+
+Read [`CLAUDE.md`](CLAUDE.md) before changing anything. It defines the
+architecture and the guardrails; [`docs/PRD-RELEASE-1.md`](docs/PRD-RELEASE-1.md)
+defines what gets built and in what order.
+
+## Getting started
+
+```bash
+pnpm install
+cp .env.example .env      # then fill in DATABASE_URL and DIRECT_URL
+pnpm db:migrate
+pnpm dev
+```
+
+Neon needs **both** connection strings or migrations fail confusingly:
+`DATABASE_URL` points at the `-pooler` host and is used at runtime; `DIRECT_URL`
+points at the direct host and is used by `prisma migrate`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Development server on :3000 |
+| `pnpm build` | Production build |
+| `pnpm test` | Vitest, once |
+| `pnpm test:watch` | Vitest, watching |
+| `pnpm lint` | ESLint, including the module boundary rule |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm verify:boundaries` | Asserts the boundary rule actually rejects violations |
+| `pnpm db:migrate` | Create and apply a migration |
+| `pnpm db:deploy` | Apply migrations (deployment) |
+| `pnpm db:studio` | Prisma Studio |
+| `pnpm seed` / `pnpm seed:reset` | Demo data (Phase 13) |
+
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm verify:boundaries`
+before calling anything done.
+
+## Layout
+
+```
+src/
+  app/                  Next.js routes and server actions — thin, no business logic
+  modules/
+    platform/           identity, organisation, affiliation, access, calendar,
+                        approval, document, notification, audit, masterdata
+    business/           employee, leave, attendance, lifecycle, recruitment, performance
+  lib/                  db, config, events, result, effective-dating, masking, contracts
+  components/ui/        shadcn/ui primitives
+prisma/                 schema, migrations, seed
+scripts/                build and verification tooling
+tests/                  global test setup
+docs/                   PRD, assumptions register, demo data specification
+```
+
+Each module holds `api/ domain/ application/ infrastructure/ ui/`. **`api/` is
+the only folder another module may import.** `pnpm verify:boundaries` proves the
+lint rule still enforces that.
+
+## Shared utilities
+
+| Module | Responsibility |
+|---|---|
+| `lib/config.ts` | The only reader of `process.env`. Validated with Zod at boot. |
+| `lib/db.ts` | Prisma singleton, safe for serverless and hot reload. |
+| `lib/events.ts` | Typed in-process domain event bus. A broken subscriber never fails the publisher. |
+| `lib/result.ts` | `Result<T>`, `AppError`, the stable error code registry, pagination. |
+| `lib/effective-dating.ts` | `resolveAsOf`, overlap validation, period closing. Do not hand-roll per module. |
+| `lib/masking.ts` | The single sensitive-field serialiser. Masked by default. |
+| `lib/logger.ts` | The only sanctioned `console` boundary. |
+
+## Environments
+
+`APP_ENV` (`local` | `demo` | `production`) is deliberately separate from
+`NODE_ENV`. The Netlify demo is a production *build* but is still a demo: it
+lists demo logins and holds demo data only. `NODE_ENV` says how the bundle was
+compiled; `APP_ENV` says what the deployment is for.
