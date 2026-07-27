@@ -1,0 +1,261 @@
+// platform/organisation — Legal entity, org unit, designation, grade, cost
+// centre, location.
+//
+// Two things here carry more weight than they look:
+//
+//   `org_unit_history` is effective-dated and holds the name, the parent and
+//   the head. The `org_unit` row is a cache of the current state so list
+//   screens stay fast; history is what a report as of a past date must read, or
+//   a department rename silently rewrites every report ever run.
+//
+//   `designation.approving_authority_designation_id` encodes Leave Policy §3.3
+//   and is the primary input to approval routing in Phase 6. It is a mapping
+//   between *posts*, not between people, which is why it survives every
+//   transfer, promotion and resignation.
+//
+// `head_affiliation_id` points at platform/affiliation: a plain UUID with no
+// relation and no foreign key, like every cross-module reference.
+
+enum LegalEntityStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum OrgUnitType {
+  UNIVERSITY
+  CAMPUS
+  SCHOOL
+  DEPARTMENT
+  SUB_DEPARTMENT
+  SECTION
+}
+
+enum OrgUnitStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum OrgUnitChangeReason {
+  CREATION
+  RENAME
+  REPARENT
+  HEAD_CHANGE
+  REORGANISATION
+}
+
+enum LocationType {
+  CAMPUS
+  BUILDING
+  FLOOR
+  OFFICE
+}
+
+enum MasterStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model LegalEntity {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code           String  @unique
+  name           String
+  registeredName String? @map("registered_name")
+  address        String?
+
+  /// Statutory registration numbers of the *institution*, not of a person.
+  /// Displayed in the clear — they appear on invoices and payslips — but
+  /// editable only with organisation.legal_entity.manage.
+  pan                 String? @db.VarChar(20)
+  tan                 String? @db.VarChar(20)
+  gstin               String? @db.VarChar(20)
+  pfEstablishmentCode String? @map("pf_establishment_code") @db.VarChar(40)
+  esiCode             String? @map("esi_code") @db.VarChar(40)
+
+  status LegalEntityStatus @default(ACTIVE)
+
+  orgUnits    OrgUnit[]
+  costCenters CostCenter[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@map("legal_entity")
+}
+
+model OrgUnit {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  legalEntityId String      @map("legal_entity_id") @db.Uuid
+  legalEntity   LegalEntity @relation(fields: [legalEntityId], references: [id], onDelete: Restrict)
+
+  /// Arbitrary depth. Cycles are rejected by the service; a unit may not be its
+  /// own parent at the database level either.
+  parentId String?   @map("parent_id") @db.Uuid
+  parent   OrgUnit?  @relation("OrgUnitParent", fields: [parentId], references: [id], onDelete: Restrict)
+  children OrgUnit[] @relation("OrgUnitParent")
+
+  code      String
+  name      String
+  shortName String? @map("short_name")
+  type      OrgUnitType
+
+  costCenterId String?     @map("cost_center_id") @db.Uuid
+  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
+
+  status OrgUnitStatus @default(ACTIVE)
+
+  history OrgUnitHistory[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([legalEntityId, code])
+  @@index([parentId])
+  @@index([status])
+  @@map("org_unit")
+}
+
+/// Effective-dated. What the unit was called, where it sat and who ran it, on
+/// any given date. `getOrgUnitAsOf` reads this, never `org_unit`.
+model OrgUnitHistory {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  orgUnitId String  @map("org_unit_id") @db.Uuid
+  orgUnit   OrgUnit @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
+
+  name     String
+  parentId String? @map("parent_id") @db.Uuid
+  /// platform/affiliation. No relation: cross-module reference.
+  headAffiliationId String? @map("head_affiliation_id") @db.Uuid
+
+  changeReason OrgUnitChangeReason @map("change_reason")
+
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([orgUnitId, effectiveFrom])
+  @@index([headAffiliationId])
+  @@map("org_unit_history")
+}
+
+model Grade {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code              String  @unique
+  name              String
+  /// Ordering rank. Higher is more senior; used to sort and to sanity-check promotions.
+  level             Int
+  payScaleReference String? @map("pay_scale_reference")
+
+  status MasterStatus @default(ACTIVE)
+
+  designations Designation[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@map("grade")
+}
+
+model Designation {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code       String  @unique
+  name       String
+  cadre      Cadre
+  isAcademic Boolean @default(false) @map("is_academic")
+
+  gradeId String? @map("grade_id") @db.Uuid
+  grade   Grade?  @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+
+  /// Leave Policy §3.3. Which *post* approves for this post. Self-referential
+  /// within this module, and the primary input to approval routing (Phase 6).
+  /// Null means no explicit mapping, which triggers the ASM-13 fallback:
+  /// the head of the applicant's org unit, then the head of the parent unit.
+  approvingAuthorityDesignationId String?       @map("approving_authority_designation_id") @db.Uuid
+  approvingAuthority              Designation?  @relation("ApprovingAuthority", fields: [approvingAuthorityDesignationId], references: [id], onDelete: Restrict)
+  approvesFor                     Designation[] @relation("ApprovingAuthority")
+
+  sortOrder Int          @default(0) @map("sort_order")
+  status    MasterStatus @default(ACTIVE)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([cadre, sortOrder])
+  @@index([approvingAuthorityDesignationId])
+  @@map("designation")
+}
+
+model CostCenter {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  legalEntityId String      @map("legal_entity_id") @db.Uuid
+  legalEntity   LegalEntity @relation(fields: [legalEntityId], references: [id], onDelete: Restrict)
+
+  code String
+  name String
+
+  status MasterStatus @default(ACTIVE)
+
+  orgUnits OrgUnit[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([legalEntityId, code])
+  @@map("cost_center")
+}
+
+model Location {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code String @unique
+  name String
+  type LocationType
+
+  parentId String?    @map("parent_id") @db.Uuid
+  parent   Location?  @relation("LocationParent", fields: [parentId], references: [id], onDelete: Restrict)
+  children Location[] @relation("LocationParent")
+
+  address String?
+
+  /// Geofencing is consumed by attendance in Release 2. Captured here because
+  /// the location master is built once and adding columns later means a
+  /// migration on a table other modules already reference.
+  latitude        Decimal? @db.Decimal(9, 6)
+  longitude       Decimal? @db.Decimal(9, 6)
+  geofenceRadiusM Int?     @map("geofence_radius_m")
+
+  status MasterStatus @default(ACTIVE)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([parentId])
+  @@map("location")
+}

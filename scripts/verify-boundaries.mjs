@@ -13,8 +13,8 @@
  *
  * Run this in CI alongside `pnpm lint`.
  */
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ESLint } from 'eslint';
@@ -167,9 +167,100 @@ for (const testCase of CASES) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// The module dependency graph must stay acyclic.
+//
+// The lint rule enforces that modules talk only through `api/`; it says nothing
+// about *direction*. Two modules that each import the other's api pass lint
+// perfectly and are still a cycle — and a cycle is what turns "extract this
+// module later" from a decision into an excavation.
+//
+// The graph is read from the imports themselves rather than declared, so it
+// cannot drift out of date.
+// ---------------------------------------------------------------------------
+
+const MODULE_IMPORT = /@\/modules\/(platform|business)\/([a-z-]+)\/api/g;
+
+async function* sourceFiles(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      yield* sourceFiles(path);
+    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.test.ts')) {
+      yield path;
+    }
+  }
+}
+
+async function buildModuleGraph() {
+  const root = join(ROOT, 'src', 'modules');
+  const graph = new Map();
+
+  for await (const file of sourceFiles(root)) {
+    const parts = relative(root, file).split(sep);
+    const [layer, name] = parts;
+    if (layer === undefined || name === undefined) continue;
+
+    const self = `${layer}/${name}`;
+    const edges = graph.get(self) ?? new Set();
+
+    for (const match of (await readFile(file, 'utf8')).matchAll(MODULE_IMPORT)) {
+      const target = `${match[1]}/${match[2]}`;
+      if (target !== self) edges.add(target);
+    }
+
+    graph.set(self, edges);
+  }
+
+  return graph;
+}
+
+/** Depth-first search returning the first cycle found, as a readable path. */
+function findCycle(graph) {
+  const visiting = new Set();
+  const done = new Set();
+
+  const walk = (node, path) => {
+    if (visiting.has(node)) return [...path.slice(path.indexOf(node)), node];
+    if (done.has(node)) return null;
+
+    visiting.add(node);
+    for (const next of graph.get(node) ?? []) {
+      const cycle = walk(next, [...path, node]);
+      if (cycle !== null) return cycle;
+    }
+    visiting.delete(node);
+    done.add(node);
+    return null;
+  };
+
+  for (const node of graph.keys()) {
+    const cycle = walk(node, []);
+    if (cycle !== null) return cycle;
+  }
+  return null;
+}
+
+const graph = await buildModuleGraph();
+const cycle = findCycle(graph);
+
+console.log('');
+if (cycle === null) {
+  const edges = [...graph.entries()].filter(([, targets]) => targets.size > 0);
+  console.log('  ok   the module dependency graph is acyclic');
+  for (const [from, targets] of edges.sort(([a], [b]) => a.localeCompare(b))) {
+    console.log(`       ${from} → ${[...targets].sort().join(', ')}`);
+  }
+} else {
+  failures += 1;
+  console.log(`  FAIL the module dependency graph contains a cycle: ${cycle.join(' → ')}`);
+}
+
+const total = CASES.length + 1;
+
 if (failures > 0) {
-  console.log(`\n${failures} of ${CASES.length} boundary checks failed.`);
+  console.log(`\n${failures} of ${total} boundary checks failed.`);
   process.exitCode = 1;
 } else {
-  console.log(`\nAll ${CASES.length} boundary checks passed.`);
+  console.log(`\nAll ${total} boundary checks passed.`);
 }

@@ -39,6 +39,7 @@ delay of a second or two. Run `pnpm db:check` before a demo to wake it.
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm verify:boundaries` | Asserts the boundary rule actually rejects violations |
 | `pnpm verify:phase-1` | Proves the Phase 1 acceptance criteria against the real database |
+| `pnpm verify:phase-2` | Proves the Phase 2 acceptance criteria against the real database |
 | `pnpm db:check` | Probes both Neon endpoints and lists applied migrations |
 | `pnpm db:migrate` | Create and apply a migration |
 | `pnpm db:deploy` | Apply migrations (deployment) |
@@ -91,6 +92,21 @@ UUID column with **no foreign key and no Prisma relation**. Boundary rules 2 and
 3 forbid importing another module's models and forbid cross-module SQL joins,
 and a Prisma relation is exactly what makes such a join easy to write by
 accident. Resolve those ids through the owning module's service.
+
+The module dependency graph must also stay **acyclic**. The lint rule enforces
+that modules talk only through `api/`; it says nothing about direction, and two
+modules importing each other's api would pass lint and still be a cycle.
+`pnpm verify:boundaries` reads the graph from the imports themselves and fails
+if one appears. Current edges:
+
+    platform/affiliation  -> access, audit, masterdata
+    platform/audit        -> access
+    platform/identity     -> access, audit, masterdata
+    platform/organisation -> access, affiliation, audit
+
+`organisation -> affiliation` exists for headcount and the "cannot deactivate a
+unit with staff in it" guard. It is deliberately one-way: affiliation treats
+organisation ids as opaque and never imports back.
 
 ## Environments
 

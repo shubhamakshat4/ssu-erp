@@ -12,6 +12,7 @@ import {
   searchAffiliations,
 } from '@/modules/platform/affiliation/api';
 import { PERSON_STATUSES, searchPersons } from '@/modules/platform/identity/api';
+import { getOrganisationChoices } from '@/modules/platform/organisation/api';
 
 import { ErrorPanel } from '../error-panel';
 
@@ -53,6 +54,9 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
     if (isErr(affiliations)) return <ErrorPanel error={affiliations.error} />;
     restrictToPersonIds = new Set(affiliations.data.data.map((row) => row.personId));
   }
+
+  const choices = await getOrganisationChoices(actor.data);
+  if (isErr(choices)) return <ErrorPanel error={choices.error} />;
 
   const people = await searchPersons(actor.data, {
     query: query.query,
@@ -158,15 +162,18 @@ export default async function PeoplePage({ searchParams }: { searchParams: Searc
 
         <label className="space-y-1.5 md:col-span-3">
           <span className="text-sm font-medium">Department</span>
-          <input
+          <select
             name="orgUnitId"
             defaultValue={orgUnitId ?? ''}
-            placeholder="Org unit id"
             className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
-          />
-          <span className="text-muted-foreground text-xs">
-            Takes an org unit id until Phase 2 builds the organisation master and replaces this with a picker.
-          </span>
+          >
+            <option value="">Any</option>
+            {choices.data.orgUnits.map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.label}
+              </option>
+            ))}
+          </select>
         </label>
 
         <div className="flex items-end gap-2 md:col-span-1">

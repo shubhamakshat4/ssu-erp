@@ -33,6 +33,17 @@ export const PERMISSIONS = {
   EMPLOYMENT_STATUS_READ: 'affiliation.status.read',
   EMPLOYMENT_STATUS_CHANGE: 'affiliation.status.change',
 
+  // platform/organisation
+  ORG_UNIT_READ: 'organisation.org_unit.read',
+  ORG_UNIT_MANAGE: 'organisation.org_unit.manage',
+  DESIGNATION_READ: 'organisation.designation.read',
+  DESIGNATION_MANAGE: 'organisation.designation.manage',
+  GRADE_MANAGE: 'organisation.grade.manage',
+  COST_CENTER_MANAGE: 'organisation.cost_center.manage',
+  LOCATION_MANAGE: 'organisation.location.manage',
+  LEGAL_ENTITY_READ: 'organisation.legal_entity.read',
+  LEGAL_ENTITY_MANAGE: 'organisation.legal_entity.manage',
+
   // platform/masterdata
   NUMBERING_SCHEME_READ: 'masterdata.numbering.read',
   NUMBERING_SCHEME_MANAGE: 'masterdata.numbering.manage',

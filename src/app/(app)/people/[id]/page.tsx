@@ -15,6 +15,7 @@ import {
   getAffiliationsForPerson,
   getAssignmentHistory,
   getStatusHistory,
+  searchAffiliations,
 } from '@/modules/platform/affiliation/api';
 import {
   AffiliationTimeline,
@@ -22,9 +23,18 @@ import {
   StatusHistory,
   isoDay,
 } from '@/modules/platform/affiliation/api/ui';
-import { ADDRESS_TYPES, IDENTIFIER_TYPES, getAddresses, getIdentifiers, getPerson } from '@/modules/platform/identity/api';
+import {
+  ADDRESS_TYPES,
+  IDENTIFIER_TYPES,
+  getAddresses,
+  getIdentifiers,
+  getPerson,
+  getPersonSummaries,
+} from '@/modules/platform/identity/api';
+import { getOrganisationChoices } from '@/modules/platform/organisation/api';
 
 import { ErrorPanel } from '../../error-panel';
+import { Disclosure, Section } from '../../section';
 import {
   addAddressAction,
   addAssignmentAction,
@@ -39,33 +49,6 @@ import { OrgReferenceFields } from './org-reference-fields';
 
 export const dynamic = 'force-dynamic';
 
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="border-border rounded-lg border p-6">
-      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-      {description !== undefined && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
-      <div className="mt-4">{children}</div>
-    </section>
-  );
-}
-
-function Disclosure({ summary, children }: { summary: string; children: React.ReactNode }) {
-  return (
-    <details className="border-border group rounded-md border">
-      <summary className="hover:bg-muted/40 cursor-pointer px-4 py-2.5 text-sm font-medium">{summary}</summary>
-      <div className="border-border border-t px-4 py-4">{children}</div>
-    </details>
-  );
-}
-
 export default async function PersonDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await getCurrentActor();
@@ -77,12 +60,14 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
     return <ErrorPanel error={person.error} />;
   }
 
-  const [affiliations, identifiers, addresses] = await Promise.all([
+  const [affiliations, identifiers, addresses, choices] = await Promise.all([
     getAffiliationsForPerson(actor.data, id),
     getIdentifiers(actor.data, id),
     getAddresses(actor.data, id),
+    getOrganisationChoices(actor.data),
   ]);
   if (isErr(affiliations)) return <ErrorPanel error={affiliations.error} />;
+  if (isErr(choices)) return <ErrorPanel error={choices.error} />;
 
   // Assignment and status history is per affiliation, so a person holding two
   // concurrent affiliations shows two independent histories.
@@ -93,6 +78,23 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       statuses: await getStatusHistory(actor.data, affiliation.id),
     })),
   );
+
+  // Who this person could report to. Affiliations and the names behind them come
+  // from two different modules, joined here by id rather than by a SQL join.
+  const colleagues = await searchAffiliations(actor.data, { status: 'ACTIVE', pageSize: 200 });
+  const colleagueIds = isErr(colleagues) ? [] : colleagues.data.data.map((row) => row.personId);
+  const colleagueNames = await getPersonSummaries(actor.data, colleagueIds);
+  const nameByPerson = new Map(
+    isErr(colleagueNames) ? [] : colleagueNames.data.map((row) => [row.id, row.displayName] as const),
+  );
+  const supervisorOptions = isErr(colleagues)
+    ? []
+    : colleagues.data.data
+        .filter((row) => row.personId !== id)
+        .map((row) => ({
+          id: row.id,
+          label: `${nameByPerson.get(row.personId) ?? 'Unknown'} — ${row.employeeNumber ?? row.id.slice(0, 8)}`,
+        }));
 
   const live = affiliations.data.filter((affiliation) => affiliation.status !== 'SEPARATED');
   const today = new Date().toISOString().slice(0, 10);
@@ -193,7 +195,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                   </Field>
                 )}
               </div>
-              <OrgReferenceFields />
+              <OrgReferenceFields choices={choices.data} reportsToOptions={supervisorOptions} />
             </ActionForm>
           </Disclosure>
         </div>
@@ -261,7 +263,11 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                         />
                       </Field>
                     </div>
-                    <OrgReferenceFields idPrefix={affiliation.id} />
+                    <OrgReferenceFields
+                      choices={choices.data}
+                      idPrefix={affiliation.id}
+                      reportsToOptions={supervisorOptions}
+                    />
                   </ActionForm>
                 </Disclosure>
 

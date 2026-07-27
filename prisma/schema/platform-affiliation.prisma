@@ -26,11 +26,7 @@ enum EmploymentCategory {
   COLLABORATOR
 }
 
-/// Teaching or non-teaching. Drives most leave rules.
-enum Cadre {
-  TEACHING
-  NON_TEACHING
-}
+// `Cadre` is declared in shared.prisma — the designation master carries it too.
 
 enum AffiliationStatus {
   ACTIVE

@@ -1,0 +1,17 @@
+// Cross-module vocabulary.
+//
+// Prisma enums are global to the schema, so an enum used by two modules has to
+// live somewhere. Putting it here rather than inside one module's file makes it
+// explicit that this is shared vocabulary and not one module's private type —
+// nobody should have to reason about why `designation.cadre` points at an enum
+// declared in the affiliation module's schema file.
+//
+// Keep this file small. An enum belongs here only when two modules genuinely
+// need the same values; everything else stays with the module that owns it.
+
+/// Teaching or non-teaching. Drives most leave rules, and is carried by both
+/// an affiliation (what a person is) and a designation (what a post is).
+enum Cadre {
+  TEACHING
+  NON_TEACHING
+}

@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "verify:boundaries": "node scripts/verify-boundaries.mjs",
     "verify:phase-1": "tsx scripts/verify-phase-1.mts",
+    "verify:phase-2": "tsx scripts/verify-phase-2.mts",
     "db:check": "node --env-file=.env scripts/check-db.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

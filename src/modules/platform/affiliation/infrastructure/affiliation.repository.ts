@@ -94,6 +94,41 @@ export async function closeAssignment(id: string, effectiveTo: Date, updatedBy: 
   });
 }
 
+/**
+ * How many active people sit in each org unit, as of a date.
+ *
+ * One grouped query rather than one per unit: the org tree asks for this for
+ * every node it renders, and a university has hundreds of units.
+ */
+export async function countActiveAssignmentsByOrgUnit(
+  orgUnitIds: readonly string[],
+  asOf: Date,
+  tx?: Tx,
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (orgUnitIds.length === 0) return counts;
+
+  const grouped = await handle(tx).affiliationAssignment.groupBy({
+    by: ['orgUnitId'],
+    where: {
+      orgUnitId: { in: [...orgUnitIds] },
+      deletedAt: null,
+      effectiveFrom: { lte: asOf },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gte: asOf } }],
+      // Same-module relation filter: an assignment belonging to a separated
+      // affiliation is history, not headcount.
+      affiliation: { status: 'ACTIVE', deletedAt: null },
+    },
+    _count: { _all: true },
+  });
+
+  for (const row of grouped) {
+    if (row.orgUnitId !== null) counts.set(row.orgUnitId, row._count._all);
+  }
+
+  return counts;
+}
+
 /** Resolves supervisors for a set of affiliations in one query, for chain walking. */
 export async function findSupervisorsAsOf(affiliationIds: readonly string[], asOf: Date, tx?: Tx) {
   if (affiliationIds.length === 0) return [];

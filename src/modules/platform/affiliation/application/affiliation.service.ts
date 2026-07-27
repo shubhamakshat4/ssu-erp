@@ -29,6 +29,7 @@ import {
 } from '@/modules/platform/affiliation/domain/affiliation';
 import {
   closeAssignment,
+  countActiveAssignmentsByOrgUnit,
   closeStatusPeriod,
   findAffiliationById,
   findSupervisorsAsOf,
@@ -303,6 +304,24 @@ export async function getReportingChain(
     truncatedByCycle: walked.truncatedByCycle,
     truncatedByDepth: walked.truncatedByDepth,
   });
+}
+
+/**
+ * Headcount per org unit, as of a date.
+ *
+ * Exists so platform/organisation can render the tree without reaching into
+ * this module's tables (CLAUDE.md §2.3 rule 3). Units with nobody in them are
+ * absent from the map rather than present with a zero — the caller defaults.
+ */
+export async function getHeadcountByOrgUnit(
+  actor: Actor,
+  orgUnitIds: readonly string[],
+  asOf: Date = new Date(),
+): Promise<Result<ReadonlyMap<string, number>>> {
+  const allowed = requirePermission(actor, PERMISSIONS.ASSIGNMENT_READ);
+  if (isErr(allowed)) return allowed;
+
+  return ok(await countActiveAssignmentsByOrgUnit(orgUnitIds, asOf));
 }
 
 /** Batch supervisor lookup, for screens showing a whole department at once. */
