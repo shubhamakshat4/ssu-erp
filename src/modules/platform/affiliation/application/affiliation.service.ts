@@ -1,6 +1,6 @@
 import { ERROR_CODES, err, isErr, ok, paginated, type Paginated, type Result } from '@/lib/result';
 import { withTransaction, type Tx } from '@/lib/unit-of-work';
-import { PERMISSIONS, requirePermission, type Actor } from '@/modules/platform/access/api';
+import { PERMISSIONS, requirePermission, scopeFor, type Actor } from '@/modules/platform/access/api';
 import type {
   AffiliationSearchInput,
   AffiliationView,
@@ -29,6 +29,7 @@ import {
 } from '@/modules/platform/affiliation/domain/affiliation';
 import {
   closeAssignment,
+  findPersonIdsInOrgUnits,
   countActiveAssignmentsByOrgUnit,
   closeStatusPeriod,
   findAffiliationById,
@@ -884,4 +885,41 @@ export async function changeEmploymentCategory(
     await recordAudit(actor, entries, tx);
     return ok(toAffiliationView(opened));
   });
+}
+
+/**
+ * Which people the actor may see, given their org scope.
+ *
+ * Org units live on assignments, which this module owns, so the question is
+ * answered here and platform/identity applies the answer inside its query
+ * (Phase 3 rule: scope in the query, never as a filter over fetched rows).
+ *
+ * `'all'` is deliberately distinct from a list, so a caller cannot mistake
+ * "unrestricted" for "restricted to nothing" — the difference between the whole
+ * university and an empty screen.
+ */
+export async function getPersonIdsInScope(
+  actor: Actor,
+  asOf: Date = new Date(),
+): Promise<'all' | readonly string[]> {
+  const scope = scopeFor(actor, PERMISSIONS.PERSON_READ);
+
+  switch (scope.kind) {
+    case 'all':
+      return 'all';
+    case 'none':
+      return [];
+    case 'self':
+      return actor.personId === null ? [] : [actor.personId];
+    case 'legalEntities': {
+      // No org-unit narrowing, so entity scope is as wide as this module can
+      // usefully answer; identity applies nothing further.
+      return 'all';
+    }
+    case 'orgUnits': {
+      const inUnits = await findPersonIdsInOrgUnits(scope.unitIds, asOf);
+      // Someone always sees their own record, even from outside their scope.
+      return actor.personId === null ? inUnits : [...new Set([...inUnits, actor.personId])];
+    }
+  }
 }

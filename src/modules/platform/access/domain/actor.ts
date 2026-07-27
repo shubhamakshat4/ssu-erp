@@ -4,8 +4,15 @@
  * Every use case takes an Actor. It is the single input that answers the two
  * questions every mutation must answer before it does anything: may you, and
  * whose name goes on the audit row.
+ *
+ * The org-unit scopes arrive *already expanded* to include descendants. That
+ * expansion belongs to platform/organisation, and this module must not import
+ * it — organisation depends on affiliation, which depends on access, so the
+ * reverse edge would close a cycle. `src/lib/session.ts` is the composition
+ * root that assembles the two.
  */
 import type { PermissionCode, PermissionScope } from '@/modules/platform/access/domain/permissions';
+import type { RoleGrant } from '@/modules/platform/access/domain/scope';
 
 export interface Actor {
   /** `user_account.id`. Null for jobs and the seeder, which act as the system. */
@@ -16,6 +23,18 @@ export interface Actor {
   readonly displayName: string;
   readonly permissions: ReadonlySet<PermissionCode>;
   readonly scopes: readonly PermissionScope[];
+
+  /**
+   * The role grants behind those permissions. Absent on system and bootstrap
+   * actors, which are deliberately unscoped.
+   */
+  readonly grants?: readonly RoleGrant[];
+  /** Org unit id → that unit and every unit beneath it. Precomputed once per request. */
+  readonly expandedUnits?: ReadonlyMap<string, readonly string[]>;
+
+  /** Set when an administrator is inspecting another user's effective permissions. */
+  readonly simulating?: { readonly userAccountId: string; readonly username: string } | undefined;
+
   /** Request metadata, carried through to the audit row. */
   readonly ipAddress?: string | null;
   readonly userAgent?: string | null;
@@ -24,6 +43,11 @@ export interface Actor {
 
 export function actorHolds(actor: Actor, permission: PermissionCode): boolean {
   return actor.permissions.has(permission);
+}
+
+/** True for the system actor and the pre-authentication bootstrap actor. */
+export function isUnscopedActor(actor: Actor): boolean {
+  return actor.grants === undefined;
 }
 
 /**

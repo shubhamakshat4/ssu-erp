@@ -1,5 +1,4 @@
 import type { Tx } from '@/lib/unit-of-work';
-import type { Actor } from '@/modules/platform/access/api';
 import {
   diffFields,
   fieldsOnCreate,
@@ -7,6 +6,22 @@ import {
   type DiffOptions,
 } from '@/modules/platform/audit/domain/changed-fields';
 import { insertAuditRows } from '@/modules/platform/audit/infrastructure/audit.repository';
+
+/**
+ * Who is acting, as far as audit is concerned.
+ *
+ * Deliberately *not* platform/access's Actor. Audit needs five fields, and
+ * importing Actor would make access depend on audit and audit depend on access
+ * — a cycle. Structural typing means a real Actor satisfies this without any
+ * conversion at the call site.
+ */
+export interface AuditActor {
+  readonly userAccountId: string | null;
+  readonly affiliationId: string | null;
+  readonly ipAddress?: string | null;
+  readonly userAgent?: string | null;
+  readonly requestId?: string | null;
+}
 
 export type AuditActionName =
   | 'CREATE'
@@ -37,7 +52,7 @@ export interface AuditEntry {
  * this becomes impossible rather than merely reviewable.
  */
 export async function recordAudit(
-  actor: Actor,
+  actor: AuditActor,
   entries: readonly AuditEntry[],
   tx?: Tx,
 ): Promise<void> {
@@ -59,7 +74,7 @@ export async function recordAudit(
 
 /** Records that someone revealed a masked field. Each unmask is its own audited event. */
 export async function recordUnmask(
-  actor: Actor,
+  actor: AuditActor,
   entityType: string,
   entityId: string,
   fields: readonly string[],

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { EnumSelect, Field, TextInput, humanise } from '@/components/field';
 import { isErr } from '@/lib/result';
-import { getCurrentActor } from '@/modules/platform/access/api';
+import { getCurrentActor } from '@/lib/session';
 import {
   LOCATION_TYPES,
   getCostCenters,

@@ -163,3 +163,32 @@ export async function insertStatusPeriod(data: Prisma.EmploymentStatusHistoryUnc
 export async function closeStatusPeriod(id: string, effectiveTo: Date, updatedBy: string | null, tx?: Tx) {
   return handle(tx).employmentStatusHistory.update({ where: { id }, data: { effectiveTo, updatedBy } });
 }
+
+/**
+ * The people who hold an active assignment in any of these org units.
+ *
+ * Exists so platform/identity can apply an org scope inside its query without
+ * knowing what an assignment is. Returns person ids because that is what the
+ * caller filters on.
+ */
+export async function findPersonIdsInOrgUnits(
+  orgUnitIds: readonly string[],
+  asOf: Date,
+  tx?: Tx,
+): Promise<string[]> {
+  if (orgUnitIds.length === 0) return [];
+
+  const rows = await handle(tx).affiliationAssignment.findMany({
+    where: {
+      orgUnitId: { in: [...orgUnitIds] },
+      deletedAt: null,
+      effectiveFrom: { lte: asOf },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gte: asOf } }],
+      affiliation: { deletedAt: null, status: { not: 'SEPARATED' } },
+    },
+    select: { affiliation: { select: { personId: true } } },
+    distinct: ['affiliationId'],
+  });
+
+  return [...new Set(rows.map((row) => row.affiliation.personId))];
+}

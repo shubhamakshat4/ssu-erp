@@ -1,0 +1,156 @@
+// platform/access — Roles, permissions, scoped assignment, authorisation.
+//
+// Authorisation is answered in application code, never by database RLS
+// (CLAUDE.md guardrail 14). These tables are the *configuration* that the
+// `can()` function reads; the enforcement lives in the service layer, where it
+// can be tested without a database and where the denial can carry a sentence a
+// user can act on.
+//
+// `person_id` and `affiliation_id` point at other modules: plain UUIDs, no
+// relation, no foreign key.
+
+enum UserAccountStatus {
+  ACTIVE
+  SUSPENDED
+  LOCKED
+  DISABLED
+}
+
+enum AuthProvider {
+  /// Username and password held here. The proof-of-concept mechanism.
+  CREDENTIALS
+  /// University single sign-on. Swapped in by configuration, not by a rewrite.
+  OIDC
+}
+
+/// How far a role assignment reaches. Applied inside the query, never by
+/// filtering rows after fetching them.
+enum ScopeType {
+  GLOBAL
+  LEGAL_ENTITY
+  ORG_UNIT
+  SELF
+}
+
+model Permission {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// `module.resource.action`. Logic branches on this, never on a role name.
+  code        String  @unique
+  module      String
+  resource    String
+  action      String
+  description String?
+
+  roles RolePermission[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([module, resource])
+  @@map("permission")
+}
+
+model Role {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code        String  @unique
+  name        String
+  description String?
+  /// System roles are seeded and their code may not change; HR may still edit
+  /// which permissions they carry.
+  isSystem    Boolean @default(false) @map("is_system")
+
+  status MasterStatus @default(ACTIVE)
+
+  permissions RolePermission[]
+  assignments UserRoleAssignment[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@map("role")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String     @map("permission_id") @db.Uuid
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@id([roleId, permissionId])
+  @@map("role_permission")
+}
+
+model UserAccount {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// platform/identity. No relation: cross-module reference.
+  personId String @map("person_id") @db.Uuid
+
+  username      String  @unique
+  officialEmail String? @unique @map("official_email")
+
+  authProvider     AuthProvider @default(CREDENTIALS) @map("auth_provider")
+  /// Subject claim from the identity provider, once OIDC replaces credentials.
+  externalSubjectId String?     @unique @map("external_subject_id")
+
+  /// scrypt, as `scrypt$N$r$p$salt$hash`. Proof of concept only — real
+  /// deployments authenticate against the university's identity provider.
+  passwordHash String? @map("password_hash")
+
+  status      UserAccountStatus @default(ACTIVE)
+  mfaEnabled  Boolean           @default(false) @map("mfa_enabled")
+  lastLoginAt DateTime?         @map("last_login_at") @db.Timestamptz(6)
+  /// Consecutive failures. Reset on success; locks the account past a threshold.
+  failedLoginCount Int          @default(0) @map("failed_login_count")
+
+  roleAssignments UserRoleAssignment[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([personId])
+  @@map("user_account")
+}
+
+/// A role held over a scope, for a period. The scope is what makes a HOD a HOD
+/// of *their* department rather than of the university.
+model UserRoleAssignment {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  userAccountId String      @map("user_account_id") @db.Uuid
+  userAccount   UserAccount @relation(fields: [userAccountId], references: [id], onDelete: Cascade)
+
+  roleId String @map("role_id") @db.Uuid
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  scopeType ScopeType @map("scope_type")
+  /// Legal entity or org unit id, depending on scopeType. Null for GLOBAL and SELF.
+  scopeId   String?   @map("scope_id") @db.Uuid
+
+  validFrom DateTime  @map("valid_from") @db.Date
+  validTo   DateTime? @map("valid_to") @db.Date
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([userAccountId, validFrom])
+  @@index([roleId])
+  @@map("user_role_assignment")
+}

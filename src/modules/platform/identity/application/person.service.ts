@@ -2,7 +2,8 @@ import { decrypt, encrypt } from '@/lib/crypto';
 import { maskValue } from '@/lib/masking';
 import { ERROR_CODES, err, isErr, ok, paginated, type Paginated, type Result } from '@/lib/result';
 import { withTransaction, type Tx } from '@/lib/unit-of-work';
-import { PERMISSIONS, requirePermission, requireSelfOrPermission, type Actor } from '@/modules/platform/access/api';
+import { PERMISSIONS, requirePermission, type Actor, type PermissionCode } from '@/modules/platform/access/api';
+import { getPersonIdsInScope } from '@/modules/platform/affiliation/api';
 import { diffFields, fieldsOnCreate, recordAudit, recordUnmask } from '@/modules/platform/audit/api';
 import type {
   AddAddressInput,
@@ -77,6 +78,38 @@ function toDetail(row: PersonRow, canUnmask: boolean): PersonDetail {
   };
 }
 
+/**
+ * Whether the actor may see this particular person.
+ *
+ * Reading a record by id is how someone tries another department: pasting a URL
+ * bypasses the list query and its scope filter entirely, so every read that
+ * takes a person id comes through here.
+ *
+ * The two refusals are deliberately different codes. PERMISSION_DENIED means
+ * "you cannot do this at all"; OUT_OF_SCOPE means "you can, but not to them".
+ * Collapsing them would make a misconfigured role indistinguishable from a
+ * correctly-refused request.
+ */
+async function assertPersonVisible(
+  actor: Actor,
+  personId: string,
+  permission: PermissionCode,
+): Promise<Result<void>> {
+  if (!actor.permissions.has(permission)) {
+    return err(ERROR_CODES.PERMISSION_DENIED, 'You do not have permission to do that.', [
+      { message: `requires ${permission}` },
+    ]);
+  }
+
+  // Everyone can always see their own record, whatever their scope.
+  if (actor.personId !== null && actor.personId === personId) return ok(undefined);
+
+  const inScope = await getPersonIdsInScope(actor);
+  if (inScope === 'all' || inScope.includes(personId)) return ok(undefined);
+
+  return err(ERROR_CODES.OUT_OF_SCOPE, 'That record is outside the part of the university you can see.');
+}
+
 // ---------------------------------------------------------------------------
 // Reads
 // ---------------------------------------------------------------------------
@@ -85,7 +118,7 @@ export async function getPerson(actor: Actor, id: string): Promise<Result<Person
   const row = await findPersonById(id);
   if (row === null) return err(ERROR_CODES.NOT_FOUND, 'No such person.');
 
-  const allowed = requireSelfOrPermission(actor, PERMISSIONS.PERSON_READ, row.id);
+  const allowed = await assertPersonVisible(actor, row.id, PERMISSIONS.PERSON_READ);
   if (isErr(allowed)) return allowed;
 
   const canUnmask = actor.permissions.has(PERMISSIONS.PERSON_UNMASK);
@@ -115,7 +148,13 @@ export async function searchPersons(
   const allowed = requirePermission(actor, PERMISSIONS.PERSON_READ);
   if (isErr(allowed)) return allowed;
 
-  const { rows, total, page, pageSize } = await searchPeople(input);
+  // The scope is applied *in the query* (Phase 3 rule). Filtering fetched rows
+  // would still leak the total, and one missed filter would leak the rows.
+  const inScope = await getPersonIdsInScope(actor);
+  const { rows, total, page, pageSize } = await searchPeople({
+    ...input,
+    ...(inScope === 'all' ? {} : { restrictToIds: inScope }),
+  });
   return ok(paginated(rows.map(toSummary), { page, pageSize, total }));
 }
 
@@ -135,7 +174,7 @@ export async function getIdentifiers(
   actor: Actor,
   personId: string,
 ): Promise<Result<readonly PersonIdentifierView[]>> {
-  const allowed = requireSelfOrPermission(actor, PERMISSIONS.PERSON_IDENTIFIER_READ, personId);
+  const allowed = await assertPersonVisible(actor, personId, PERMISSIONS.PERSON_IDENTIFIER_READ);
   if (isErr(allowed)) return allowed;
 
   const canUnmask = actor.permissions.has(PERMISSIONS.PERSON_IDENTIFIER_UNMASK);
@@ -179,7 +218,7 @@ export async function getAddresses(
   actor: Actor,
   personId: string,
 ): Promise<Result<readonly PersonAddressView[]>> {
-  const allowed = requireSelfOrPermission(actor, PERMISSIONS.PERSON_READ, personId);
+  const allowed = await assertPersonVisible(actor, personId, PERMISSIONS.PERSON_READ);
   if (isErr(allowed)) return allowed;
 
   const rows = await listAddresses(personId);
@@ -303,6 +342,12 @@ export async function addIdentifier(actor: Actor, input: AddIdentifierInput): Pr
   const validated = validateIdentifier(input.type, input.value);
   if (isErr(validated)) return validated;
 
+  // Encrypt before opening the transaction. CPU work inside one holds a
+  // database connection for no reason, and on a remote instance that is the
+  // difference between committing and timing out.
+  const ciphertext = encrypt(validated.data);
+  const hint = hintFor(input.type, validated.data);
+
   return withTransaction(async (tx) => {
     const person = await findPersonById(input.personId, tx);
     if (person === null) return err(ERROR_CODES.NOT_FOUND, 'No such person.');
@@ -311,8 +356,8 @@ export async function addIdentifier(actor: Actor, input: AddIdentifierInput): Pr
       {
         personId: input.personId,
         type: input.type,
-        valueEncrypted: encrypt(validated.data),
-        valueHint: hintFor(input.type, validated.data),
+        valueEncrypted: ciphertext,
+        valueHint: hint,
         createdBy: actor.userAccountId,
         updatedBy: actor.userAccountId,
       },

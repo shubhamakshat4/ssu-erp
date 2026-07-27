@@ -1,34 +1,72 @@
 import Link from 'next/link';
 
+import { Button } from '@/components/ui/button';
 import { getConfig } from '@/lib/config';
+import { isErr } from '@/lib/result';
+import { BOOTSTRAP_ACTOR_NAME, getCurrentActor } from '@/lib/session';
+import { PERMISSIONS } from '@/modules/platform/access/api';
+
+import { signOutAction } from '../(auth)/login/actions';
 
 const NAV = [
-  { href: '/people', label: 'People' },
-  { href: '/', label: 'Build progress' },
-];
+  { href: '/people', label: 'People', permission: PERMISSIONS.PERSON_READ },
+  { href: '/organisation', label: 'Organisation', permission: PERMISSIONS.ORG_UNIT_READ },
+  { href: '/access', label: 'Access', permission: PERMISSIONS.ROLE_READ },
+] as const;
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  // Phase 3 replaces this banner with a signed-in user. Until then it should be
-  // impossible to mistake this for an authenticated deployment.
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const environment = getConfig().APP_ENV;
+  const actor = await getCurrentActor();
+
+  // The navigation shows only what the signed-in user can reach. This is a
+  // convenience, not the enforcement — every service checks the permission
+  // again, because a hidden link is not a closed door.
+  const visible = isErr(actor)
+    ? []
+    : NAV.filter((item) => actor.data.permissions.has(item.permission));
+
+  const isBootstrap = !isErr(actor) && actor.data.displayName === BOOTSTRAP_ACTOR_NAME;
 
   return (
     <div className="min-h-screen">
       <header className="border-border border-b">
-        <div className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-4">
           <Link href="/" className="font-semibold tracking-tight">
             Sri Sri University <span className="text-muted-foreground font-normal">NextGen ERP</span>
           </Link>
           <nav className="flex gap-4 text-sm">
-            {NAV.map((item) => (
+            {visible.map((item) => (
               <Link key={item.href} href={item.href} className="text-muted-foreground hover:text-foreground">
                 {item.label}
               </Link>
             ))}
           </nav>
-          <span className="border-border text-muted-foreground ml-auto rounded-full border px-3 py-1 text-xs">
-            {environment} · not signed in
-          </span>
+
+          <div className="ml-auto flex items-center gap-3">
+            <span className="border-border text-muted-foreground rounded-full border px-3 py-1 text-xs">
+              {environment}
+            </span>
+            {isErr(actor) ? (
+              <Button asChild size="sm" variant="secondary">
+                <Link href="/login">Sign in</Link>
+              </Button>
+            ) : (
+              <>
+                <span className="text-sm">{actor.data.displayName}</span>
+                {isBootstrap ? (
+                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900">
+                    not signed in
+                  </span>
+                ) : (
+                  <form action={signOutAction}>
+                    <Button type="submit" size="sm" variant="ghost">
+                      Sign out
+                    </Button>
+                  </form>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </header>
 

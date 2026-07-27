@@ -20,6 +20,7 @@ export {
   getAffiliationsForPerson,
   getAssignmentHistory,
   getHeadcountByOrgUnit,
+  getPersonIdsInScope,
   getReportingChain,
   getStatusHistory,
   getSupervisorsAsOf,

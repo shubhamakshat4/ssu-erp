@@ -2,24 +2,25 @@
  * Auth.js v5 wiring.
  *
  * The credentials provider is the proof-of-concept mechanism. Swapping to the
- * university's OIDC is a configuration change here — add the provider, drop the
- * credentials one — with nothing else in the codebase touched.
+ * university's OIDC is a change here and nowhere else — add the provider, drop
+ * the credentials one — because every screen reads the actor through
+ * `src/lib/session.ts` rather than the session directly.
  *
- * Phase 3 implements `authorize` against `user_account` and role assignment.
- * Until that table exists there is no account to authenticate, so `authorize`
- * denies everything rather than pretending to succeed.
+ * The JWT carries only the user account id and person id. Permissions are
+ * resolved per request from the database, so revoking a role takes effect on
+ * the next request rather than when the token happens to expire.
  */
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 
 import { getConfig } from '@/lib/config';
+import { isErr } from '@/lib/result';
+import { authenticate } from '@/modules/platform/access/api';
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: getConfig().AUTH_SECRET,
-  // JWT rather than a database session: the credentials provider requires it,
-  // and it keeps Phase 0 free of an auth-owned table.
   session: { strategy: 'jwt' },
-  pages: { signIn: '/login' },
+  pages: { signIn: '/login', error: '/login' },
   trustHost: true,
   providers: [
     Credentials({
@@ -28,9 +29,36 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         username: { label: 'Username', type: 'text' },
         password: { label: 'Password', type: 'password' },
       },
-      // Phase 3 replaces this with a lookup against user_account plus a
-      // password verification, and records a LOGIN audit entry.
-      authorize: () => null,
+      authorize: async (credentials) => {
+        const username = typeof credentials?.username === 'string' ? credentials.username : '';
+        const password = typeof credentials?.password === 'string' ? credentials.password : '';
+        if (username === '' || password === '') return null;
+
+        // The service records the LOGIN audit row and the lockout counter; this
+        // only translates its Result into what Auth.js expects.
+        const result = await authenticate(username, password);
+        if (isErr(result)) return null;
+
+        return {
+          id: result.data.userAccountId,
+          name: result.data.username,
+          personId: result.data.personId,
+        };
+      },
     }),
   ],
+  callbacks: {
+    jwt({ token, user }) {
+      if (user !== undefined) {
+        token.uid = user.id;
+        token.personId = (user as { personId?: string }).personId;
+      }
+      return token;
+    },
+    session({ session, token }) {
+      if (typeof token.uid === 'string') session.user.id = token.uid;
+      if (typeof token.personId === 'string') session.user.personId = token.personId;
+      return session;
+    },
+  },
 });

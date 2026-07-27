@@ -34,6 +34,18 @@ export function handle(tx?: Tx): DbHandle {
  * ledger entries behind. Thrown errors roll back and are mapped to an AppError
  * rather than escaping to the UI.
  */
+/**
+ * Prisma's defaults (2s to acquire, 5s to run) assume a database on the same
+ * network. Neon is remote and scales to zero, so a use case doing half a dozen
+ * round trips can exceed 5s on a cold connection and fail with a bewildering
+ * "transaction not found".
+ *
+ * Raising these is not licence to do slow work inside a transaction: keep
+ * hashing, encryption and anything else CPU-bound *outside* it, so the
+ * connection is held only for the writes.
+ */
+const TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 30_000 };
+
 export async function withTransaction<T>(work: (tx: Tx) => Promise<Result<T>>): Promise<Result<T>> {
   const ROLLBACK = Symbol('rollback');
 
@@ -46,7 +58,7 @@ export async function withTransaction<T>(work: (tx: Tx) => Promise<Result<T>>): 
         throw Object.assign(new Error('rollback'), { [ROLLBACK]: result });
       }
       return result;
-    });
+    }, TRANSACTION_OPTIONS);
   } catch (error) {
     if (typeof error === 'object' && error !== null && ROLLBACK in error) {
       return (error as Record<symbol, Result<T>>)[ROLLBACK] as Result<T>;

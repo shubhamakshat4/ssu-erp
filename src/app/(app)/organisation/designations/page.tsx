@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { EnumSelect, Field, TextInput, humanise } from '@/components/field';
 import { isErr } from '@/lib/result';
-import { getCurrentActor, PERMISSIONS } from '@/modules/platform/access/api';
+import { getCurrentActor } from '@/lib/session';
+import { PERMISSIONS } from '@/modules/platform/access/api';
 import { CADRES } from '@/modules/platform/affiliation/api';
 import { getDesignations, getGrades } from '@/modules/platform/organisation/api';
 

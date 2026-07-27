@@ -9,12 +9,18 @@ export interface PersonSearchFilters {
   readonly status?: 'ACTIVE' | 'INACTIVE' | 'DECEASED';
   readonly page?: number;
   readonly pageSize?: number;
+  /**
+   * Org scoping, resolved by the affiliation module. Absent means unrestricted;
+   * an empty array means nothing, and the two must not be confused.
+   */
+  readonly restrictToIds?: readonly string[];
 }
 
 function whereFrom(filters: PersonSearchFilters): Prisma.PersonWhereInput {
   const where: Prisma.PersonWhereInput = { deletedAt: null };
 
   if (filters.status !== undefined) where.status = filters.status;
+  if (filters.restrictToIds !== undefined) where.id = { in: [...filters.restrictToIds] };
 
   const query = filters.query?.trim();
   if (query !== undefined && query.length > 0) {

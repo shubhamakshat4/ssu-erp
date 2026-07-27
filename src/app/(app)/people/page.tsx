@@ -4,7 +4,7 @@ import { humanise } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { personSearchSchema } from '@/lib/contracts';
 import { isErr } from '@/lib/result';
-import { getCurrentActor } from '@/modules/platform/access/api';
+import { getCurrentActor } from '@/lib/session';
 import {
   AFFILIATION_STATUSES,
   CADRES,

@@ -23,7 +23,8 @@ import {
   createPersonSchema,
 } from '@/lib/contracts';
 import { ERROR_CODES, isErr, type AppErrorDetail } from '@/lib/result';
-import { getCurrentActor, type Actor } from '@/modules/platform/access/api';
+import { getCurrentActor } from '@/lib/session';
+import type { Actor } from '@/modules/platform/access/api';
 import {
   addAssignment,
   changeEmploymentCategory,

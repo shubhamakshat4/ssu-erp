@@ -50,6 +50,15 @@ export const PERMISSIONS = {
 
   // platform/audit
   AUDIT_READ: 'audit.log.read',
+
+  // platform/access — administering access itself
+  ROLE_READ: 'access.role.read',
+  ROLE_MANAGE: 'access.role.manage',
+  ROLE_ASSIGN: 'access.role.assign',
+  USER_ACCOUNT_READ: 'access.user_account.read',
+  USER_ACCOUNT_MANAGE: 'access.user_account.manage',
+  /** Inspect another user's effective permissions without acting as them. */
+  VIEW_AS: 'access.user_account.view_as',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

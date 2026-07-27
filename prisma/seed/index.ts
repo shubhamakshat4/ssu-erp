@@ -8,6 +8,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 
+import { seedAccessControl } from './access';
 import { seedNumberingSchemes } from './numbering';
 import { seedOrganisation } from './organisation';
 
@@ -17,6 +18,7 @@ async function main(): Promise<void> {
   console.log('Seeding configuration…');
   await seedNumberingSchemes(db);
   await seedOrganisation(db);
+  await seedAccessControl(db);
 
   console.log('');
   console.log('Demo data is implemented in Phase 13 (see docs/RELEASE-1-DEMO-DATA.md).');

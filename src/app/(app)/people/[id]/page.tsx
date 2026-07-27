@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ActionForm } from '@/components/action-form';
 import { EnumSelect, Field, TextArea, TextInput, humanise } from '@/components/field';
 import { isErr } from '@/lib/result';
-import { getCurrentActor } from '@/modules/platform/access/api';
+import { getCurrentActor } from '@/lib/session';
 import {
   AFFILIATION_TYPES,
   ASSIGNMENT_CHANGE_REASONS,

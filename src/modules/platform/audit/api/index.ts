@@ -15,6 +15,7 @@ export {
   recordAudit,
   recordUnmask,
   type AuditActionName,
+  type AuditActor,
   type AuditEntry,
   type ChangedFields,
   type DiffOptions,

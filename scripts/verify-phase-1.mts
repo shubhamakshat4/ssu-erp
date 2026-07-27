@@ -12,7 +12,7 @@
 import { PrismaClient } from '@prisma/client';
 
 import { isErr, type Result } from '../src/lib/result';
-import { systemActor } from '../src/modules/platform/access/api';
+import { systemActor } from '../src/lib/session';
 import {
   addAssignment,
   changeEmploymentCategory,

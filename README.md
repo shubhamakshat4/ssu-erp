@@ -40,6 +40,7 @@ delay of a second or two. Run `pnpm db:check` before a demo to wake it.
 | `pnpm verify:boundaries` | Asserts the boundary rule actually rejects violations |
 | `pnpm verify:phase-1` | Proves the Phase 1 acceptance criteria against the real database |
 | `pnpm verify:phase-2` | Proves the Phase 2 acceptance criteria against the real database |
+| `pnpm verify:phase-3` | Proves the Phase 3 acceptance criteria against the real database |
 | `pnpm db:check` | Probes both Neon endpoints and lists applied migrations |
 | `pnpm db:migrate` | Create and apply a migration |
 | `pnpm db:deploy` | Apply migrations (deployment) |
@@ -83,6 +84,8 @@ lint rule still enforces that.
 | `lib/logger.ts` | The only sanctioned `console` boundary. |
 | `lib/crypto.ts` | AES-256-GCM field encryption for Aadhaar, PAN, passport, PF, ESI, UAN. |
 | `lib/unit-of-work.ts` | `withTransaction` and the Prisma-error-to-`AppError` mapping. |
+| `lib/password.ts` | scrypt hashing for the proof-of-concept credentials provider. |
+| `lib/session.ts` | Composition root for the request Actor. Composes access + organisation. |
 
 ## Cross-module references
 
