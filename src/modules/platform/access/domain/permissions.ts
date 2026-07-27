@@ -74,6 +74,13 @@ export const PERMISSIONS = {
   // Owned by platform/audit, so the two cannot drift apart.
   AUDIT_READ: AUDIT_PERMISSIONS.LOG_READ,
 
+  // business/employee
+  EMPLOYEE_READ: 'employee.employee.read',
+  EMPLOYEE_CREATE: 'employee.employee.create',
+  EMPLOYEE_UPDATE: 'employee.employee.update',
+  EMPLOYEE_IMPORT: 'employee.employee.import',
+  EMPLOYEE_BANK_UNMASK: 'employee.bank.unmask',
+
   // platform/access — administering access itself
   ROLE_READ: 'access.role.read',
   ROLE_MANAGE: 'access.role.manage',

@@ -6,9 +6,13 @@
  *   - An employee sees only their own record
  *   - Aadhaar is masked for HR_EXECUTIVE and unmasked for HR_MANAGER
  *   - Each unmask produces an audit row
+ *
+ * Uses the application's Prisma singleton rather than its own client. Two
+ * clients means two connection pools against the same Neon endpoint, and
+ * under load they starve each other rather than sharing.
  */
-import { PrismaClient } from '@prisma/client';
-
+import { wakeDatabase } from './wake-db.mts';
+import { db } from '../src/lib/db';
 import { isErr, type Result } from '../src/lib/result';
 import { buildActor, systemActor } from '../src/lib/session';
 import {
@@ -23,7 +27,6 @@ import { createAffiliation } from '../src/modules/platform/affiliation/api';
 import { addIdentifier, createPerson, getIdentifiers, getPerson, searchPersons } from '../src/modules/platform/identity/api';
 import { createOrgUnit, getLegalEntities } from '../src/modules/platform/organisation/api';
 
-const db = new PrismaClient();
 const system = systemActor({ displayName: 'Phase 3 verification' });
 
 const MARKER = 'P3V';
@@ -99,6 +102,7 @@ async function makeUser(username: string, personId: string, roles: { code: strin
 
 async function main(): Promise<void> {
   console.log('Phase 3 acceptance — Access control and authentication');
+  await wakeDatabase();
 
   const entities = must(await getLegalEntities(system), 'legal entities');
   const entity = entities[0];

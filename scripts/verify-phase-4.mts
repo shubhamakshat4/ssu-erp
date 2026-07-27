@@ -5,9 +5,13 @@
  *     a month boundary
  *   - A department-level override resolves ahead of the campus calendar
  *   - A leave period spanning a holiday returns the correct holiday list
+ *
+ * Uses the application's Prisma singleton rather than its own client. Two
+ * clients means two connection pools against the same Neon endpoint, and
+ * under load they starve each other rather than sharing.
  */
-import { PrismaClient } from '@prisma/client';
-
+import { wakeDatabase } from './wake-db.mts';
+import { db } from '../src/lib/db';
 import { isErr, type Result } from '../src/lib/result';
 import { systemActor } from '../src/lib/session';
 import { createAffiliation } from '../src/modules/platform/affiliation/api';
@@ -26,7 +30,6 @@ import {
 import { createPerson } from '../src/modules/platform/identity/api';
 import { createOrgUnit, getLegalEntities } from '../src/modules/platform/organisation/api';
 
-const db = new PrismaClient();
 const actor = systemActor({ displayName: 'Phase 4 verification' });
 
 const MARKER = 'P4V';
@@ -56,6 +59,7 @@ function must<T>(result: Result<T>, what: string): T {
 
 async function main(): Promise<void> {
   console.log('Phase 4 acceptance — Calendar');
+  await wakeDatabase();
 
   const entity = must(await getLegalEntities(actor), 'legal entities')[0];
   if (entity === undefined) throw new Error('No legal entity. Run `pnpm seed` first.');

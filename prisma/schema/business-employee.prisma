@@ -1,0 +1,92 @@
+// business/employee — Employee master (core).
+//
+// Only what leave and approvals need. The full profile is Release 3.
+//
+// The PRD lists `blood_group` here as well as on `person`. It is not
+// employment-only — somebody's blood group outlives every affiliation they
+// hold — so it stays on `person` (CLAUDE.md guardrail 13) and is not
+// duplicated. Raised rather than resolved silently.
+//
+// `affiliation_id` points at platform/affiliation: plain UUID, no relation, no
+// foreign key. A profile belongs to an *employment*, not to a person: someone
+// who converts from contract to regular gets a second profile, because their
+// joining date, confirmation date and bank details all belong to one or the
+// other.
+
+enum CorrectionRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model EmployeeProfile {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// platform/affiliation. No relation: cross-module reference.
+  affiliationId String @unique @map("affiliation_id") @db.Uuid
+
+  officialEmail  String? @unique @map("official_email")
+  officialMobile String? @map("official_mobile")
+
+  dateOfJoining     DateTime  @map("date_of_joining") @db.Date
+  /// Set when probation ends successfully. Earned leave becomes available on
+  /// this date (ASM-16), so it is read by the leave rules rather than inferred.
+  confirmationDate  DateTime? @map("confirmation_date") @db.Date
+  /// Six months from joining by default (ASM-16), extendable once by three.
+  probationEndDate  DateTime? @map("probation_end_date") @db.Date
+
+  emergencyContactName  String? @map("emergency_contact_name")
+  emergencyContactPhone String? @map("emergency_contact_phone")
+
+  /// AES-256-GCM ciphertext. Sensitive (CLAUDE.md §4): masked by default and
+  /// revealed only with employee.bank.unmask, which is an audited event.
+  bankAccountEncrypted String? @map("bank_account_encrypted")
+  bankAccountHint      String? @map("bank_account_hint") @db.VarChar(8)
+  ifscEncrypted        String? @map("ifsc_encrypted")
+  ifscHint             String? @map("ifsc_hint") @db.VarChar(8)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([dateOfJoining])
+  @@index([probationEndDate])
+  @@map("employee_profile")
+}
+
+/// An employee asking HR to correct something on their own record.
+///
+/// Self-service is read-only by design: letting people edit their own joining
+/// date or bank details would put the two things payroll depends on outside
+/// HR's control. A correction is a request with a trail, not an edit.
+model ProfileCorrectionRequest {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// platform/identity and platform/affiliation. Cross-module references.
+  personId      String  @map("person_id") @db.Uuid
+  affiliationId String? @map("affiliation_id") @db.Uuid
+
+  /// Which field, in the requester's own words plus a machine key.
+  fieldKey     String  @map("field_key")
+  currentValue String? @map("current_value")
+  requestedValue String @map("requested_value")
+  reason       String?
+
+  status CorrectionRequestStatus @default(PENDING)
+  /// HR's note when accepting or rejecting.
+  resolutionNote String?   @map("resolution_note")
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(6)
+  resolvedBy     String?   @map("resolved_by") @db.Uuid
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([personId, status])
+  @@index([status, createdAt])
+  @@map("profile_correction_request")
+}

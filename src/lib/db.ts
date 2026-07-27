@@ -18,7 +18,14 @@ import { getConfig } from '@/lib/config';
 
 function createPrismaClient(): PrismaClient {
   const config = getConfig();
+
+  // Batch work asks for the direct endpoint. Interactive transactions through
+  // a transaction pooler each hold a pooled connection for their whole life,
+  // so a script running dozens back to back starves itself.
+  const url = config.DB_CONNECTION === 'direct' ? config.DIRECT_URL : config.DATABASE_URL;
+
   return new PrismaClient({
+    datasources: { db: { url } },
     log: config.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
 }

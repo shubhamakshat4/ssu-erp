@@ -8,9 +8,13 @@
  *   - Deactivating a unit with active staff is blocked with a clear message
  *
  * Idempotent: everything it creates is prefixed and removed at the end.
+ *
+ * Uses the application's Prisma singleton rather than its own client. Two
+ * clients means two connection pools against the same Neon endpoint, and
+ * under load they starve each other rather than sharing.
  */
-import { PrismaClient } from '@prisma/client';
-
+import { wakeDatabase } from './wake-db.mts';
+import { db } from '../src/lib/db';
 import { isErr, type Result } from '../src/lib/result';
 import { systemActor } from '../src/lib/session';
 import { createAffiliation } from '../src/modules/platform/affiliation/api';
@@ -34,7 +38,6 @@ import {
   updateDesignation,
 } from '../src/modules/platform/organisation/api';
 
-const db = new PrismaClient();
 const actor = systemActor({ displayName: 'Phase 2 verification' });
 
 const MARKER = 'P2V';
@@ -440,6 +443,7 @@ async function cleanup(): Promise<void> {
 
 async function main(): Promise<void> {
   console.log('Phase 2 acceptance — Organisation');
+  await wakeDatabase();
 
   const entities = must(await getLegalEntities(actor), 'legal entities');
   const entity = entities[0];

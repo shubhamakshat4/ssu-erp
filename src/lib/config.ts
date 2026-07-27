@@ -63,6 +63,17 @@ const configSchema = z
     /** Timestamps are stored UTC and displayed in this zone (CLAUDE.md §4). */
     DISPLAY_TIME_ZONE: z.string().min(1).default('Asia/Kolkata'),
 
+    /**
+     * Which Neon endpoint the application client uses.
+     *
+     * 'pooled' for the web app: many short requests, and pgbouncer is what
+     * keeps a serverless runtime from exhausting Postgres.
+     * 'direct' for batch work — seeders, jobs, verification scripts — which
+     * run dozens of interactive transactions back to back. A transaction
+     * pooler is the wrong shape for that and starves them of connections.
+     */
+    DB_CONNECTION: z.enum(['pooled', 'direct']).default('pooled'),
+
     FILE_STORAGE_DRIVER: z.enum(FILE_STORAGE_DRIVERS).default('postgres'),
     NOTIFICATION_DRIVER: z.enum(NOTIFICATION_DRIVERS).default('inapp'),
 

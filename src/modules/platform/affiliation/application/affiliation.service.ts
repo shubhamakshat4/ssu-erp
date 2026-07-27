@@ -170,7 +170,14 @@ export async function searchAffiliations(
   const allowed = requirePermission(actor, PERMISSIONS.AFFILIATION_READ);
   if (isErr(allowed)) return allowed;
 
-  const { rows, total, page, pageSize } = await listAffiliations(input);
+  // Applied inside the query (Phase 3 rule). Filtering fetched rows would still
+  // leak the total, and an employee list showing 51 people to somebody entitled
+  // to see one is exactly the failure this guards.
+  const inScope = await getPersonIdsInScope(actor);
+  const { rows, total, page, pageSize } = await listAffiliations({
+    ...input,
+    ...(inScope === 'all' ? {} : { restrictToPersonIds: inScope }),
+  });
   return ok(paginated(rows.map(toAffiliationView), { page, pageSize, total }));
 }
 

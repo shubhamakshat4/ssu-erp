@@ -7,9 +7,13 @@
  *   - A committee workflow completes only when the quorum is met
  *   - With a delegation active, the delegate can act and the trail shows both names
  *   - The route simulator output matches actual routing
+ *
+ * Uses the application's Prisma singleton rather than its own client. Two
+ * clients means two connection pools against the same Neon endpoint, and
+ * under load they starve each other rather than sharing.
  */
-import { PrismaClient } from '@prisma/client';
-
+import { wakeDatabase } from './wake-db.mts';
+import { db } from '../src/lib/db';
 import { isErr, type Result } from '../src/lib/result';
 import { systemActor } from '../src/lib/session';
 import { createAffiliation } from '../src/modules/platform/affiliation/api';
@@ -31,7 +35,6 @@ import {
   setUnitHead,
 } from '../src/modules/platform/organisation/api';
 
-const db = new PrismaClient();
 const actor = systemActor({ displayName: 'Phase 6 verification' });
 
 const MARKER = 'P6V';
@@ -90,6 +93,7 @@ async function staff(
 
 async function main(): Promise<void> {
   console.log('Phase 6 acceptance — Approval engine');
+  await wakeDatabase();
 
   const entity = must(await getLegalEntities(actor), 'legal entities')[0];
   if (entity === undefined) throw new Error('No legal entity. Run `pnpm seed` first.');

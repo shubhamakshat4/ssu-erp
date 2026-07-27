@@ -6,9 +6,13 @@
  *   - Every mutation in Phases 1–4 produces an audit row with correct before
  *     and after values
  *   - The audit viewer can show one record's complete history
+ *
+ * Uses the application's Prisma singleton rather than its own client. Two
+ * clients means two connection pools against the same Neon endpoint, and
+ * under load they starve each other rather than sharing.
  */
-import { PrismaClient } from '@prisma/client';
-
+import { wakeDatabase } from './wake-db.mts';
+import { db } from '../src/lib/db';
 import { isErr, type Result } from '../src/lib/result';
 import { buildActor, systemActor } from '../src/lib/session';
 import { assignRole, createUserAccount } from '../src/modules/platform/access/api';
@@ -19,7 +23,6 @@ import { createPerson, updatePerson } from '../src/modules/platform/identity/api
 import { dispatch, getMyNotifications, getSentMail } from '../src/modules/platform/notification/api';
 import { createOrgUnit, getLegalEntities, renameOrgUnit } from '../src/modules/platform/organisation/api';
 
-const db = new PrismaClient();
 const system = systemActor({ displayName: 'Phase 5 verification' });
 
 const MARKER = 'P5V';
@@ -53,6 +56,7 @@ const pdf = (text: string) => Buffer.from(`%PDF-1.4\n${text}\n%%EOF`, 'utf8');
 
 async function main(): Promise<void> {
   console.log('Phase 5 acceptance — Documents, notifications, audit');
+  await wakeDatabase();
 
   const entity = must(await getLegalEntities(system), 'legal entities')[0];
   if (entity === undefined) throw new Error('No legal entity. Run `pnpm seed` first.');

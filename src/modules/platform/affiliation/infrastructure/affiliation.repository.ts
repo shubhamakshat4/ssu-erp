@@ -12,6 +12,11 @@ export interface AffiliationFilters {
   readonly orgUnitId?: string;
   readonly page?: number;
   readonly pageSize?: number;
+  /**
+   * Org scoping. Absent means unrestricted; an empty array means nothing, and
+   * the two must not be confused.
+   */
+  readonly restrictToPersonIds?: readonly string[];
 }
 
 export async function findAffiliationById(id: string, tx?: Tx) {
@@ -35,6 +40,7 @@ export async function listAffiliations(filters: AffiliationFilters, tx?: Tx) {
   if (filters.cadre !== undefined) where.cadre = filters.cadre;
   if (filters.employmentCategory !== undefined) where.employmentCategory = filters.employmentCategory;
   if (filters.status !== undefined) where.status = filters.status;
+  if (filters.restrictToPersonIds !== undefined) where.personId = { in: [...filters.restrictToPersonIds] };
 
   if (filters.orgUnitId !== undefined) {
     // Scoped to the assignment in effect today. `some` keeps the filter inside
