@@ -20,7 +20,12 @@ pnpm dev
 
 Neon needs **both** connection strings or migrations fail confusingly:
 `DATABASE_URL` points at the `-pooler` host and is used at runtime; `DIRECT_URL`
-points at the direct host and is used by `prisma migrate`.
+points at the direct host and is used by `prisma migrate`. Because `migrate`
+never touches the pooled URL, run `pnpm db:check` after changing either — it
+probes both and reports which one is wrong.
+
+Neon scales to zero, so the first connection after an idle period pays a resume
+delay of a second or two. Run `pnpm db:check` before a demo to wake it.
 
 ## Commands
 
@@ -33,6 +38,7 @@ points at the direct host and is used by `prisma migrate`.
 | `pnpm lint` | ESLint, including the module boundary rule |
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm verify:boundaries` | Asserts the boundary rule actually rejects violations |
+| `pnpm db:check` | Probes both Neon endpoints and lists applied migrations |
 | `pnpm db:migrate` | Create and apply a migration |
 | `pnpm db:deploy` | Apply migrations (deployment) |
 | `pnpm db:studio` | Prisma Studio |
