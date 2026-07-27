@@ -57,7 +57,17 @@ export interface AppError {
   readonly details?: readonly AppErrorDetail[];
 }
 
-export type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: AppError };
+export interface Ok<T> {
+  readonly ok: true;
+  readonly data: T;
+}
+
+export interface Err {
+  readonly ok: false;
+  readonly error: AppError;
+}
+
+export type Result<T> = Ok<T> | Err;
 
 export function ok<T>(data: T): Result<T> {
   return { ok: true, data };
@@ -71,11 +81,14 @@ export function err<T = never>(
   return { ok: false, error: details === undefined ? { code, message } : { code, message, details } };
 }
 
-export function isOk<T>(result: Result<T>): result is { ok: true; data: T } {
+// The predicate types must be the union members exactly, or narrowing the
+// negative branch silently stops working and every `result.data` after an
+// `if (isErr(result)) return result` fails to compile for a confusing reason.
+export function isOk<T>(result: Result<T>): result is Ok<T> {
   return result.ok;
 }
 
-export function isErr<T>(result: Result<T>): result is { ok: false; error: AppError } {
+export function isErr<T>(result: Result<T>): result is Err {
   return !result.ok;
 }
 

@@ -1,0 +1,133 @@
+// platform/identity — Person, identifiers, addresses.
+//
+// A Person is a human being: one row, forever. Nothing here may be true only
+// while someone is employed — that belongs on the affiliation (CLAUDE.md
+// guardrail 13). Blood group, nationality and personal contact details stay
+// here because they remain true after someone leaves.
+
+enum PersonStatus {
+  ACTIVE
+  INACTIVE
+  DECEASED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNDISCLOSED
+}
+
+enum BloodGroup {
+  A_POSITIVE
+  A_NEGATIVE
+  B_POSITIVE
+  B_NEGATIVE
+  AB_POSITIVE
+  AB_NEGATIVE
+  O_POSITIVE
+  O_NEGATIVE
+}
+
+enum IdentifierType {
+  AADHAAR
+  PAN
+  PASSPORT
+  PF
+  ESI
+  UAN
+}
+
+enum AddressType {
+  PERMANENT
+  CURRENT
+}
+
+model Person {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// Allocated by the numbering service, never by application code (CLAUDE.md §4).
+  universityId   String       @unique @map("university_id")
+  title          String?      @db.VarChar(16)
+  firstName      String       @map("first_name")
+  middleName     String?      @map("middle_name")
+  lastName       String       @map("last_name")
+  preferredName  String?      @map("preferred_name")
+  /// Sensitive. Masked unless the caller holds identity.person.unmask.
+  dateOfBirth    DateTime?    @map("date_of_birth") @db.Date
+  gender         Gender?
+  bloodGroup     BloodGroup?  @map("blood_group")
+  nationality    String?
+  personalEmail  String?      @map("personal_email")
+  personalMobile String?      @map("personal_mobile")
+  /// platform/document. No relation: cross-module reference.
+  photoDocumentId String?     @map("photo_document_id") @db.Uuid
+  status         PersonStatus @default(ACTIVE)
+
+  identifiers PersonIdentifier[]
+  addresses   PersonAddress[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([lastName, firstName])
+  @@index([status])
+  @@map("person")
+}
+
+model PersonIdentifier {
+  id       String @id @default(uuid(7)) @db.Uuid
+  personId String @map("person_id") @db.Uuid
+  person   Person @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  type IdentifierType
+  /// AES-256-GCM ciphertext. Never store or log the plaintext.
+  valueEncrypted String  @map("value_encrypted")
+  /// Last few characters, kept in clear so a masked value can be shown and a
+  /// duplicate detected without decrypting every row.
+  valueHint      String? @map("value_hint") @db.VarChar(8)
+  isVerified     Boolean @default(false) @map("is_verified")
+
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedBy String?   @map("verified_by") @db.Uuid
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  /// One live identifier of each type per person. Superseded rows carry deleted_at.
+  @@unique([personId, type, deletedAt])
+  @@map("person_identifier")
+}
+
+model PersonAddress {
+  id       String @id @default(uuid(7)) @db.Uuid
+  personId String @map("person_id") @db.Uuid
+  person   Person @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  type     AddressType
+  line1    String
+  line2    String?
+  city     String
+  district String?
+  state    String
+  pincode  String      @db.VarChar(12)
+  country  String      @default("India")
+
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([personId, type, effectiveFrom])
+  @@map("person_address")
+}

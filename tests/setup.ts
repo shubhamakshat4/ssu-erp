@@ -14,6 +14,8 @@ const TEST_ENVIRONMENT: Record<string, string> = {
   DATABASE_URL: 'postgresql://test:test@localhost:5432/ssu_erp_test?sslmode=disable',
   DIRECT_URL: 'postgresql://test:test@localhost:5432/ssu_erp_test?sslmode=disable',
   AUTH_SECRET: 'test-secret-value-not-used-anywhere-real',
+  // 32 zero bytes. Fixed so encryption tests are deterministic; never a real key.
+  ENCRYPTION_KEY: Buffer.alloc(32).toString('base64'),
   AUTH_URL: 'http://localhost:3000',
   APP_URL: 'http://localhost:3000',
   DISPLAY_TIME_ZONE: 'Asia/Kolkata',

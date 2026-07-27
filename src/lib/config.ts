@@ -46,6 +46,19 @@ const configSchema = z
     AUTH_SECRET: z.string().min(16, 'AUTH_SECRET must be at least 16 characters'),
     AUTH_URL: z.string().min(1),
 
+    /**
+     * Base64 of 32 random bytes, for AES-256-GCM field encryption.
+     * Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+     * Rotating this makes every existing encrypted identifier unreadable.
+     */
+    ENCRYPTION_KEY: z
+      .string()
+      .min(1)
+      .refine(
+        (value) => Buffer.from(value, 'base64').length === 32,
+        'ENCRYPTION_KEY must decode to exactly 32 bytes',
+      ),
+
     APP_URL: z.string().min(1),
     /** Timestamps are stored UTC and displayed in this zone (CLAUDE.md §4). */
     DISPLAY_TIME_ZONE: z.string().min(1).default('Asia/Kolkata'),

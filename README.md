@@ -38,6 +38,7 @@ delay of a second or two. Run `pnpm db:check` before a demo to wake it.
 | `pnpm lint` | ESLint, including the module boundary rule |
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm verify:boundaries` | Asserts the boundary rule actually rejects violations |
+| `pnpm verify:phase-1` | Proves the Phase 1 acceptance criteria against the real database |
 | `pnpm db:check` | Probes both Neon endpoints and lists applied migrations |
 | `pnpm db:migrate` | Create and apply a migration |
 | `pnpm db:deploy` | Apply migrations (deployment) |
@@ -79,6 +80,17 @@ lint rule still enforces that.
 | `lib/effective-dating.ts` | `resolveAsOf`, overlap validation, period closing. Do not hand-roll per module. |
 | `lib/masking.ts` | The single sensitive-field serialiser. Masked by default. |
 | `lib/logger.ts` | The only sanctioned `console` boundary. |
+| `lib/crypto.ts` | AES-256-GCM field encryption for Aadhaar, PAN, passport, PF, ESI, UAN. |
+| `lib/unit-of-work.ts` | `withTransaction` and the Prisma-error-to-`AppError` mapping. |
+
+## Cross-module references
+
+A module owns its tables and nothing else. A reference to another module's data
+— `affiliation.person_id`, `affiliation_assignment.org_unit_id` — is a plain
+UUID column with **no foreign key and no Prisma relation**. Boundary rules 2 and
+3 forbid importing another module's models and forbid cross-module SQL joins,
+and a Prisma relation is exactly what makes such a join easy to write by
+accident. Resolve those ids through the owning module's service.
 
 ## Environments
 

@@ -1,13 +1,28 @@
 /**
- * Demo data seeder.
+ * Seeder entry point.
  *
- * Phase 13 implements this against RELEASE-1-DEMO-DATA.md. It seeds *through
- * the service layer* rather than by direct insert, so validation, audit entries
- * and domain events fire exactly as they will in real use.
- *
- * Requirements it must meet when built: idempotent, fixed random seed, dates
- * relative to the run date, and console output listing the demo logins and the
- * scenario table with the generated names.
+ * Configuration seeds — the rows the system cannot function without — run
+ * first and are safe to re-run. Demo data arrives in Phase 13 and must be
+ * seeded *through the service layer* so validation, audit entries and domain
+ * events fire exactly as they will in real use.
  */
-console.log('Demo data seeding is implemented in Phase 13 (see docs/RELEASE-1-DEMO-DATA.md).');
-console.log('The database schema does not yet contain any tables to seed.');
+import { PrismaClient } from '@prisma/client';
+
+import { seedNumberingSchemes } from './numbering';
+
+const db = new PrismaClient();
+
+async function main(): Promise<void> {
+  console.log('Seeding configuration…');
+  await seedNumberingSchemes(db);
+
+  console.log('');
+  console.log('Demo data is implemented in Phase 13 (see docs/RELEASE-1-DEMO-DATA.md).');
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => db.$disconnect());

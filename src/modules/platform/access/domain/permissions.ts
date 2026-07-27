@@ -1,0 +1,63 @@
+/**
+ * The permission registry.
+ *
+ * Codes are `module.resource.action`. Logic branches on these and never on a
+ * role name (CLAUDE.md guardrail 5): roles are configuration that HR will
+ * change, permissions are the contract the code is written against.
+ *
+ * Phase 3 seeds these into the `permission` table and maps them to roles. They
+ * live here as a frozen list so that a typo in a permission code is a
+ * compile-time error rather than a silent authorisation bypass — a mistyped
+ * code checked against a database would simply never match, and never matching
+ * looks exactly like "correctly denied".
+ */
+
+export const PERMISSIONS = {
+  // platform/identity
+  PERSON_READ: 'identity.person.read',
+  PERSON_CREATE: 'identity.person.create',
+  PERSON_UPDATE: 'identity.person.update',
+  PERSON_UNMASK: 'identity.person.unmask',
+  PERSON_IDENTIFIER_READ: 'identity.identifier.read',
+  PERSON_IDENTIFIER_MANAGE: 'identity.identifier.manage',
+  PERSON_IDENTIFIER_UNMASK: 'identity.identifier.unmask',
+  PERSON_ADDRESS_MANAGE: 'identity.address.manage',
+
+  // platform/affiliation
+  AFFILIATION_READ: 'affiliation.affiliation.read',
+  AFFILIATION_CREATE: 'affiliation.affiliation.create',
+  AFFILIATION_UPDATE: 'affiliation.affiliation.update',
+  AFFILIATION_CLOSE: 'affiliation.affiliation.close',
+  ASSIGNMENT_READ: 'affiliation.assignment.read',
+  ASSIGNMENT_CREATE: 'affiliation.assignment.create',
+  EMPLOYMENT_STATUS_READ: 'affiliation.status.read',
+  EMPLOYMENT_STATUS_CHANGE: 'affiliation.status.change',
+
+  // platform/masterdata
+  NUMBERING_SCHEME_READ: 'masterdata.numbering.read',
+  NUMBERING_SCHEME_MANAGE: 'masterdata.numbering.manage',
+
+  // platform/audit
+  AUDIT_READ: 'audit.log.read',
+} as const;
+
+export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
+export const ALL_PERMISSIONS: readonly PermissionCode[] = Object.freeze(Object.values(PERMISSIONS));
+
+/**
+ * How far a role assignment reaches.
+ *
+ * Scope is applied in the query, never by filtering results after fetching
+ * (Phase 3 rule). A HOD with ORG_UNIT scope must not be able to page through
+ * the whole university and have rows removed on the way out — the count would
+ * still leak, and one missed filter would leak the rows.
+ */
+export const SCOPE_TYPES = ['GLOBAL', 'LEGAL_ENTITY', 'ORG_UNIT', 'SELF'] as const;
+export type ScopeType = (typeof SCOPE_TYPES)[number];
+
+export interface PermissionScope {
+  readonly type: ScopeType;
+  /** Legal entity or org unit id, depending on `type`. Null for GLOBAL and SELF. */
+  readonly id: string | null;
+}

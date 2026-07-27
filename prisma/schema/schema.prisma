@@ -1,0 +1,25 @@
+// Sri Sri University NextGen ERP — Release 1
+//
+// The schema is split one file per module, mirroring src/modules. A module owns
+// its own tables and nothing else. Cross-module references are plain UUID
+// columns with no relation and no foreign key: CLAUDE.md §2.3 rules 2 and 3
+// forbid importing another module's Prisma models and forbid cross-module SQL
+// joins, and a Prisma relation is exactly what would make such a join easy to
+// write by accident. Reads of another module's data go through its service.
+//
+// Conventions (CLAUDE.md §4):
+//   - Primary keys are UUID. Never expose sequential integers.
+//   - Tables and columns snake_case; models PascalCase with @@map.
+//   - Every table carries created_at, updated_at, created_by, updated_by.
+//   - Nothing is hard-deleted. Use status or deleted_at.
+//   - Date-only values are DATE. Timestamps are TIMESTAMPTZ stored UTC.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}

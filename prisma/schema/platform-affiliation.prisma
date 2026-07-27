@@ -1,0 +1,161 @@
+// platform/affiliation — Affiliation, assignment, employment status history.
+//
+// An Affiliation is a time-bounded relationship between a person and the
+// university. A person may hold several, concurrently or over time.
+//
+// `personId` is a cross-module reference to platform/identity and carries no
+// relation and no foreign key. Likewise every organisation reference
+// (org unit, designation, grade, cost centre, location, legal entity) points at
+// platform/organisation, which Phase 2 builds — they are nullable until it
+// exists, and Phase 2 tightens them.
+
+enum AffiliationType {
+  EMPLOYMENT
+  CONTRACT
+  GUEST_ENGAGEMENT
+}
+
+enum EmploymentCategory {
+  REGULAR
+  CONTRACT
+  CONSULTANT
+  GUEST_FACULTY
+  VISITING_PROFESSOR
+  PROFESSOR_OF_PRACTICE
+  HONORARY
+  COLLABORATOR
+}
+
+/// Teaching or non-teaching. Drives most leave rules.
+enum Cadre {
+  TEACHING
+  NON_TEACHING
+}
+
+enum AffiliationStatus {
+  ACTIVE
+  ON_NOTICE
+  SEPARATED
+  SUSPENDED
+}
+
+enum AssignmentType {
+  PRIMARY
+  ADDITIONAL_CHARGE
+  DEPUTATION
+}
+
+enum AssignmentChangeReason {
+  JOINING
+  TRANSFER
+  PROMOTION
+  REDESIGNATION
+  DEPUTATION
+  ADDITIONAL_CHARGE
+  REORGANISATION
+}
+
+/// Drives leave eligibility. Read only through resolveStatusAsOf.
+enum EmploymentStatus {
+  PROBATION
+  CONFIRMED
+  PROBATION_EXTENDED
+  NOTICE_PERIOD
+  SEPARATED
+  SUSPENDED
+}
+
+model Affiliation {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// platform/identity. No relation: cross-module reference.
+  personId String          @map("person_id") @db.Uuid
+  type     AffiliationType
+
+  /// Allocated by the numbering service, or supplied on migration (ASM-21).
+  employeeNumber     String?            @unique @map("employee_number")
+  employmentCategory EmploymentCategory @map("employment_category")
+  cadre              Cadre
+
+  startDate DateTime          @map("start_date") @db.Date
+  endDate   DateTime?         @map("end_date") @db.Date
+  status    AffiliationStatus @default(ACTIVE)
+
+  /// Exactly one primary among a person's affiliations that have not ended.
+  isPrimary Boolean @default(false) @map("is_primary")
+
+  /// platform/organisation. No relation: cross-module reference.
+  legalEntityId String? @map("legal_entity_id") @db.Uuid
+
+  assignments    AffiliationAssignment[]
+  statusHistory  EmploymentStatusHistory[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([personId])
+  @@index([status])
+  @@index([cadre, employmentCategory])
+  @@map("affiliation")
+}
+
+/// Where an affiliation sits. Effective-dated: a transfer, promotion or
+/// additional charge inserts a new row and closes the previous one. Never
+/// update an existing row's org unit or designation.
+model AffiliationAssignment {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  affiliationId String      @map("affiliation_id") @db.Uuid
+  affiliation   Affiliation @relation(fields: [affiliationId], references: [id], onDelete: Restrict)
+
+  /// All six point at platform/organisation. No relations: cross-module.
+  orgUnitId      String? @map("org_unit_id") @db.Uuid
+  designationId  String? @map("designation_id") @db.Uuid
+  gradeId        String? @map("grade_id") @db.Uuid
+  costCenterId   String? @map("cost_center_id") @db.Uuid
+  locationId     String? @map("location_id") @db.Uuid
+
+  /// Within this module, so a real reference — but self-referential, and
+  /// resolved as of a date rather than followed as a relation.
+  reportsToAffiliationId String? @map("reports_to_affiliation_id") @db.Uuid
+
+  assignmentType AssignmentType         @map("assignment_type")
+  changeReason   AssignmentChangeReason @map("change_reason")
+
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([affiliationId, assignmentType, effectiveFrom])
+  @@index([orgUnitId])
+  @@index([reportsToAffiliationId])
+  @@map("affiliation_assignment")
+}
+
+model EmploymentStatusHistory {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  affiliationId String      @map("affiliation_id") @db.Uuid
+  affiliation   Affiliation @relation(fields: [affiliationId], references: [id], onDelete: Restrict)
+
+  status  EmploymentStatus
+  remarks String?
+
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([affiliationId, effectiveFrom])
+  @@map("employment_status_history")
+}

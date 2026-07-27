@@ -1,0 +1,38 @@
+// platform/masterdata — Numbering schemes.
+//
+// User-visible identifiers come from here, never from application code
+// (CLAUDE.md §4). University ids and employee numbers appear on ID cards,
+// biometric devices and payroll records, so their format has to be a
+// configuration value the university can change without a rebuild (ASM-21).
+//
+// Phase 7 adds reference codes and bulk import to this module.
+
+enum NumberingSchemeStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model NumberingScheme {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code String @unique
+  name String
+
+  prefix  String? @db.VarChar(16)
+  suffix  String? @db.VarChar(16)
+  /// Zero-padded width of the numeric part. 5 gives SSU00001.
+  padding Int     @default(5)
+
+  /// The next value to hand out. Incremented atomically on allocation.
+  nextValue Int @default(1) @map("next_value")
+
+  status NumberingSchemeStatus @default(ACTIVE)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@map("numbering_scheme")
+}

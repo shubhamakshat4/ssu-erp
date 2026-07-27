@@ -1,0 +1,48 @@
+// platform/audit — Change capture.
+//
+// Append only. Phase 5 adds the query surface, the entity timeline and the
+// viewer screens; the write path exists from Phase 1 because guardrail 8 says
+// no mutation may bypass audit logging, and retrofitting audit onto mutations
+// that already shipped means trusting that nobody missed one.
+//
+// This is the one table that carries no created_by/updated_by. It *is* the
+// record of who did what, and it is never updated.
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  APPROVE
+  REJECT
+  VIEW_SENSITIVE
+  EXPORT
+  LOGIN
+}
+
+model AuditLog {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  /// platform/access. No relation: cross-module reference.
+  actorUserId String? @map("actor_user_id") @db.Uuid
+  /// platform/affiliation. No relation: cross-module reference.
+  actorAffiliationId String? @map("actor_affiliation_id") @db.Uuid
+
+  entityType String      @map("entity_type")
+  entityId   String      @map("entity_id") @db.Uuid
+  action     AuditAction
+
+  /// { field: { old, new } }. Null for actions that change nothing, such as
+  /// VIEW_SENSITIVE, where the fact of the read is the record.
+  changedFields Json? @map("changed_fields")
+
+  ipAddress String? @map("ip_address") @db.Inet
+  userAgent String? @map("user_agent")
+  requestId String? @map("request_id")
+
+  @@index([entityType, entityId, occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([occurredAt])
+  @@map("audit_log")
+}

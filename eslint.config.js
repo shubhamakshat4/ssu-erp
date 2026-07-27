@@ -101,7 +101,14 @@ const ENV_READERS = [
 ];
 
 /** Files allowed to import the Prisma SDK directly (CLAUDE.md §3, infrastructure abstraction). */
-const PRISMA_IMPORTERS = ['src/lib/db.ts', 'src/modules/*/*/infrastructure/**', 'prisma/**', 'scripts/**'];
+const PRISMA_IMPORTERS = [
+  'src/lib/db.ts',
+  // Names the transactional handle so module contracts never mention Prisma.
+  'src/lib/unit-of-work.ts',
+  'src/modules/*/*/infrastructure/**',
+  'prisma/**',
+  'scripts/**',
+];
 
 export default tseslint.config(
   {
