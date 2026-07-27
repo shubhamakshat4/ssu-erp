@@ -100,19 +100,19 @@ model UserAccount {
   username      String  @unique
   officialEmail String? @unique @map("official_email")
 
-  authProvider     AuthProvider @default(CREDENTIALS) @map("auth_provider")
+  authProvider      AuthProvider @default(CREDENTIALS) @map("auth_provider")
   /// Subject claim from the identity provider, once OIDC replaces credentials.
-  externalSubjectId String?     @unique @map("external_subject_id")
+  externalSubjectId String?      @unique @map("external_subject_id")
 
   /// scrypt, as `scrypt$N$r$p$salt$hash`. Proof of concept only — real
   /// deployments authenticate against the university's identity provider.
   passwordHash String? @map("password_hash")
 
-  status      UserAccountStatus @default(ACTIVE)
-  mfaEnabled  Boolean           @default(false) @map("mfa_enabled")
-  lastLoginAt DateTime?         @map("last_login_at") @db.Timestamptz(6)
+  status           UserAccountStatus @default(ACTIVE)
+  mfaEnabled       Boolean           @default(false) @map("mfa_enabled")
+  lastLoginAt      DateTime?         @map("last_login_at") @db.Timestamptz(6)
   /// Consecutive failures. Reset on success; locks the account past a threshold.
-  failedLoginCount Int          @default(0) @map("failed_login_count")
+  failedLoginCount Int               @default(0) @map("failed_login_count")
 
   roleAssignments UserRoleAssignment[]
 

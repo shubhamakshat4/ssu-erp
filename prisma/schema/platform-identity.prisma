@@ -47,22 +47,22 @@ model Person {
   id String @id @default(uuid(7)) @db.Uuid
 
   /// Allocated by the numbering service, never by application code (CLAUDE.md §4).
-  universityId   String       @unique @map("university_id")
-  title          String?      @db.VarChar(16)
-  firstName      String       @map("first_name")
-  middleName     String?      @map("middle_name")
-  lastName       String       @map("last_name")
-  preferredName  String?      @map("preferred_name")
+  universityId    String       @unique @map("university_id")
+  title           String?      @db.VarChar(16)
+  firstName       String       @map("first_name")
+  middleName      String?      @map("middle_name")
+  lastName        String       @map("last_name")
+  preferredName   String?      @map("preferred_name")
   /// Sensitive. Masked unless the caller holds identity.person.unmask.
-  dateOfBirth    DateTime?    @map("date_of_birth") @db.Date
-  gender         Gender?
-  bloodGroup     BloodGroup?  @map("blood_group")
-  nationality    String?
-  personalEmail  String?      @map("personal_email")
-  personalMobile String?      @map("personal_mobile")
+  dateOfBirth     DateTime?    @map("date_of_birth") @db.Date
+  gender          Gender?
+  bloodGroup      BloodGroup?  @map("blood_group")
+  nationality     String?
+  personalEmail   String?      @map("personal_email")
+  personalMobile  String?      @map("personal_mobile")
   /// platform/document. No relation: cross-module reference.
-  photoDocumentId String?     @map("photo_document_id") @db.Uuid
-  status         PersonStatus @default(ACTIVE)
+  photoDocumentId String?      @map("photo_document_id") @db.Uuid
+  status          PersonStatus @default(ACTIVE)
 
   identifiers PersonIdentifier[]
   addresses   PersonAddress[]
@@ -83,13 +83,13 @@ model PersonIdentifier {
   personId String @map("person_id") @db.Uuid
   person   Person @relation(fields: [personId], references: [id], onDelete: Restrict)
 
-  type IdentifierType
+  type           IdentifierType
   /// AES-256-GCM ciphertext. Never store or log the plaintext.
-  valueEncrypted String  @map("value_encrypted")
+  valueEncrypted String         @map("value_encrypted")
   /// Last few characters, kept in clear so a masked value can be shown and a
   /// duplicate detected without decrypting every row.
-  valueHint      String? @map("value_hint") @db.VarChar(8)
-  isVerified     Boolean @default(false) @map("is_verified")
+  valueHint      String?        @map("value_hint") @db.VarChar(8)
+  isVerified     Boolean        @default(false) @map("is_verified")
 
   verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
   verifiedBy String?   @map("verified_by") @db.Uuid

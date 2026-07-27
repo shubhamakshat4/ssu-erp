@@ -41,6 +41,9 @@ const EMPLOYEE: PermissionCode[] = [
   P.APPROVAL_READ,
   P.APPROVAL_SUBMIT,
   P.EMPLOYEE_READ,
+  // Everyone sees the leave rules that apply to them. A policy nobody can
+  // read is one HR ends up explaining by email.
+  P.LEAVE_TYPE_READ,
 ];
 
 /** A line manager: their own team, plus approvals. */
@@ -88,6 +91,7 @@ const HR_MANAGER: PermissionCode[] = [
   P.EMPLOYEE_BANK_UNMASK,
   P.NUMBERING_SCHEME_READ,
   P.AUDIT_READ,
+  P.LEAVE_TYPE_MANAGE,
 ];
 
 export const ROLE_DEFINITIONS: {

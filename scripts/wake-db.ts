@@ -12,18 +12,20 @@
  */
 import { db } from '../src/lib/db';
 
-const ATTEMPTS = 6;
-const PAUSE_MS = 2_000;
+const ATTEMPTS = 10;
+/** Backs off to eight seconds; about three quarters of a minute in total. */
+const pauseFor = (attempt: number): number => Math.min(1_000 * 2 ** attempt, 8_000);
 
 export async function wakeDatabase(): Promise<void> {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     try {
       await db.$queryRaw`SELECT 1`;
+      if (attempt > 1) console.log(`    …awake after ${String(attempt)} attempts`);
       return;
     } catch (error) {
       if (attempt === ATTEMPTS) throw error;
       if (attempt === 1) console.log('    …waking the database');
-      await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+      await new Promise((resolve) => setTimeout(resolve, pauseFor(attempt)));
     }
   }
 }

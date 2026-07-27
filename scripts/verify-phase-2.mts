@@ -13,7 +13,7 @@
  * clients means two connection pools against the same Neon endpoint, and
  * under load they starve each other rather than sharing.
  */
-import { wakeDatabase } from './wake-db.mts';
+import { wakeDatabase } from './wake-db';
 import { db } from '../src/lib/db';
 import { isErr, type Result } from '../src/lib/result';
 import { systemActor } from '../src/lib/session';
@@ -401,6 +401,17 @@ async function approvingAuthority(): Promise<void> {
 }
 
 async function cleanup(): Promise<void> {
+  // Sweep by marker rather than only by what this run recorded. A run that dies
+  // between creating a unit and reaching cleanup — a dropped connection, a
+  // throw in a check — would otherwise leave a code behind that the next run
+  // collides with, and the script would stay broken until someone deleted the
+  // row by hand.
+  const stray = await db.orgUnit.findMany({
+    where: { code: { startsWith: MARKER } },
+    select: { id: true },
+  });
+  for (const row of stray) if (!created.units.includes(row.id)) created.units.push(row.id);
+
   const affiliationIds = created.affiliations;
   const assignments = await db.affiliationAssignment.findMany({
     where: { affiliationId: { in: affiliationIds } },

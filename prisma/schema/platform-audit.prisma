@@ -25,7 +25,7 @@ model AuditLog {
   occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
 
   /// platform/access. No relation: cross-module reference.
-  actorUserId String? @map("actor_user_id") @db.Uuid
+  actorUserId        String? @map("actor_user_id") @db.Uuid
   /// platform/affiliation. No relation: cross-module reference.
   actorAffiliationId String? @map("actor_affiliation_id") @db.Uuid
 

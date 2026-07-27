@@ -81,6 +81,10 @@ export const PERMISSIONS = {
   EMPLOYEE_IMPORT: 'employee.employee.import',
   EMPLOYEE_BANK_UNMASK: 'employee.bank.unmask',
 
+  // business/leave
+  LEAVE_TYPE_READ: 'leave.leave_type.read',
+  LEAVE_TYPE_MANAGE: 'leave.leave_type.manage',
+
   // platform/access — administering access itself
   ROLE_READ: 'access.role.read',
   ROLE_MANAGE: 'access.role.manage',

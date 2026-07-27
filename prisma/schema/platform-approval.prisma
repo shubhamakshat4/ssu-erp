@@ -71,8 +71,8 @@ enum CommitteeRole {
 model ApprovalWorkflow {
   id String @id @default(uuid(7)) @db.Uuid
 
-  code String
-  name String
+  code       String
+  name       String
   /// Which module owns the thing being approved, e.g. `leave`.
   module     String
   /// e.g. `leave_application`. The engine never interprets it.
@@ -83,8 +83,8 @@ model ApprovalWorkflow {
   version Int                    @default(1)
   status  ApprovalWorkflowStatus @default(DRAFT)
 
-  steps    ApprovalWorkflowStep[]
-  requests ApprovalRequest[]
+  steps       ApprovalWorkflowStep[]
+  requests    ApprovalRequest[]
   delegations ApprovalDelegation[]
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -106,9 +106,9 @@ model ApprovalWorkflowStep {
   sequence Int
   name     String
 
-  approverResolution ApproverResolution @map("approver_resolution")
+  approverResolution  ApproverResolution @map("approver_resolution")
   /// A designation id, role id or committee id, depending on the resolution.
-  approverReferenceId String?           @map("approver_reference_id") @db.Uuid
+  approverReferenceId String?            @map("approver_reference_id") @db.Uuid
 
   /// Parallel steps at the same sequence all act before the request advances.
   isParallel Boolean @default(false) @map("is_parallel")
@@ -122,9 +122,9 @@ model ApprovalWorkflowStep {
   /// Hours before the approval is chased. Null means no service level.
   slaHours         Int?    @map("sla_hours")
 
-  onReject OnRejectBehaviour @default(TERMINATE) @map("on_reject")
+  onReject         OnRejectBehaviour @default(TERMINATE) @map("on_reject")
   /// Which sequence a RETURN_TO_STEP rejection goes back to.
-  returnToSequence Int? @map("return_to_sequence")
+  returnToSequence Int?              @map("return_to_sequence")
 
   actions ApprovalAction[]
 
@@ -193,8 +193,8 @@ model ApprovalRequest {
   /// platform/affiliation. No relation: cross-module reference.
   requestedByAffiliationId String @map("requested_by_affiliation_id") @db.Uuid
 
-  status               ApprovalRequestStatus @default(PENDING)
-  currentStepSequence  Int                   @default(1) @map("current_step_sequence")
+  status              ApprovalRequestStatus @default(PENDING)
+  currentStepSequence Int                   @default(1) @map("current_step_sequence")
 
   /// Whatever the requesting module wants the conditions to see, e.g.
   /// `{ externalAssignment: true }` for a sabbatical (ASM-15).
@@ -226,7 +226,6 @@ model ApprovalRequest {
 
 /**
  * One row per approver per step, created pending and updated when they act.
- *
  * Created up front rather than on action so that "who is this waiting on" is a
  * query rather than a recomputation — and so a committee's quorum can be
  * counted without re-resolving its membership.
@@ -239,7 +238,7 @@ model ApprovalAction {
   step              ApprovalWorkflowStep @relation(fields: [stepId], references: [id], onDelete: Restrict)
 
   /// Who is expected to act, or who did. Cross-module reference.
-  actorAffiliationId String @map("actor_affiliation_id") @db.Uuid
+  actorAffiliationId     String  @map("actor_affiliation_id") @db.Uuid
   /// Set when a delegate acted: the trail then shows both names (ASM-14).
   actingForAffiliationId String? @map("acting_for_affiliation_id") @db.Uuid
 

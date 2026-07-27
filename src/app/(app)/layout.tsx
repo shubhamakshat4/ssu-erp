@@ -11,6 +11,7 @@ import { signOutAction } from '../(auth)/login/actions';
 const NAV = [
   { href: '/people', label: 'People', permission: PERMISSIONS.PERSON_READ },
   { href: '/employees', label: 'Employees', permission: PERMISSIONS.EMPLOYEE_READ },
+  { href: '/leave/configuration', label: 'Leave rules', permission: PERMISSIONS.LEAVE_TYPE_READ },
   { href: '/organisation', label: 'Organisation', permission: PERMISSIONS.ORG_UNIT_READ },
   { href: '/calendar', label: 'Calendar', permission: PERMISSIONS.CALENDAR_READ },
   { href: '/inbox', label: 'Inbox', permission: PERMISSIONS.PERSON_READ },

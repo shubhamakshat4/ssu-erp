@@ -22,6 +22,8 @@ export interface AuditEntryView {
 
 export interface AuditSearchInput {
   readonly entityType?: string;
+  /** Several entity types at once, where one screen spans more than one table. */
+  readonly entityTypes?: readonly string[];
   readonly entityId?: string;
   readonly actorUserId?: string;
   readonly action?: AuditActionName;
@@ -50,6 +52,7 @@ export async function searchAuditLog(
 
   const filters: AuditQueryFilters = {
     ...(input.entityType !== undefined ? { entityType: input.entityType } : {}),
+    ...(input.entityTypes !== undefined ? { entityTypes: input.entityTypes } : {}),
     ...(input.entityId !== undefined ? { entityId: input.entityId } : {}),
     ...(input.actorUserId !== undefined ? { actorUserId: input.actorUserId } : {}),
     ...(input.action !== undefined ? { action: input.action } : {}),

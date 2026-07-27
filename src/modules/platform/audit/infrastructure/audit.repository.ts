@@ -46,6 +46,8 @@ export async function insertAuditRows(rows: readonly AuditRow[], tx?: Tx): Promi
 
 export interface AuditQueryFilters {
   readonly entityType?: string;
+  /** Several entity types at once — a configuration screen spanning three tables. */
+  readonly entityTypes?: readonly string[];
   readonly entityId?: string;
   readonly actorUserId?: string;
   readonly action?: AuditAction;
@@ -63,6 +65,7 @@ export async function queryAuditRows(filters: AuditQueryFilters, tx?: Tx) {
 
   const where: Prisma.AuditLogWhereInput = {};
   if (filters.entityType !== undefined) where.entityType = filters.entityType;
+  else if (filters.entityTypes !== undefined) where.entityType = { in: [...filters.entityTypes] };
   if (filters.entityId !== undefined) where.entityId = filters.entityId;
   if (filters.actorUserId !== undefined) where.actorUserId = filters.actorUserId;
   if (filters.action !== undefined) where.action = filters.action;

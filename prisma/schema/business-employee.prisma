@@ -28,12 +28,12 @@ model EmployeeProfile {
   officialEmail  String? @unique @map("official_email")
   officialMobile String? @map("official_mobile")
 
-  dateOfJoining     DateTime  @map("date_of_joining") @db.Date
+  dateOfJoining    DateTime  @map("date_of_joining") @db.Date
   /// Set when probation ends successfully. Earned leave becomes available on
   /// this date (ASM-16), so it is read by the leave rules rather than inferred.
-  confirmationDate  DateTime? @map("confirmation_date") @db.Date
+  confirmationDate DateTime? @map("confirmation_date") @db.Date
   /// Six months from joining by default (ASM-16), extendable once by three.
-  probationEndDate  DateTime? @map("probation_end_date") @db.Date
+  probationEndDate DateTime? @map("probation_end_date") @db.Date
 
   emergencyContactName  String? @map("emergency_contact_name")
   emergencyContactPhone String? @map("emergency_contact_phone")
@@ -69,16 +69,16 @@ model ProfileCorrectionRequest {
   affiliationId String? @map("affiliation_id") @db.Uuid
 
   /// Which field, in the requester's own words plus a machine key.
-  fieldKey     String  @map("field_key")
-  currentValue String? @map("current_value")
-  requestedValue String @map("requested_value")
-  reason       String?
+  fieldKey       String  @map("field_key")
+  currentValue   String? @map("current_value")
+  requestedValue String  @map("requested_value")
+  reason         String?
 
-  status CorrectionRequestStatus @default(PENDING)
+  status         CorrectionRequestStatus @default(PENDING)
   /// HR's note when accepting or rejecting.
-  resolutionNote String?   @map("resolution_note")
-  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(6)
-  resolvedBy     String?   @map("resolved_by") @db.Uuid
+  resolutionNote String?                 @map("resolution_note")
+  resolvedAt     DateTime?               @map("resolved_at") @db.Timestamptz(6)
+  resolvedBy     String?                 @map("resolved_by") @db.Uuid
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)

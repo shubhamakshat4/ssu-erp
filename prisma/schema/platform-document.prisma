@@ -24,7 +24,7 @@ model Document {
   /// Free-form but conventional: MEDICAL_CERTIFICATE, BOND, CONTRACT, DEGREE.
   category  String
 
-  fileName String @map("file_name")
+  fileName   String @map("file_name")
   /// Where the bytes live, in whatever the active FileStorage driver's terms.
   /// For the Postgres driver this is the document id; for S3 it is the key.
   storageKey String @map("storage_key")
@@ -35,11 +35,11 @@ model Document {
   /// SHA-256 of the bytes. Detects a corrupted or swapped file.
   checksum   String
 
-  version Int @default(1)
+  version              Int       @default(1)
   /// The document this one replaces. Old versions stay readable.
-  supersedesDocumentId String?    @unique @map("supersedes_document_id") @db.Uuid
-  supersedes           Document?  @relation("DocumentVersion", fields: [supersedesDocumentId], references: [id], onDelete: Restrict)
-  supersededBy         Document?  @relation("DocumentVersion")
+  supersedesDocumentId String?   @unique @map("supersedes_document_id") @db.Uuid
+  supersedes           Document? @relation("DocumentVersion", fields: [supersedesDocumentId], references: [id], onDelete: Restrict)
+  supersededBy         Document? @relation("DocumentVersion")
 
   uploadedBy String?  @map("uploaded_by") @db.Uuid
   uploadedAt DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
@@ -50,7 +50,7 @@ model Document {
   /// A confidential document is visible only to the roles listed. Empty means
   /// "confidential to nobody in particular", which is the same as not
   /// confidential — so the flag and the list are checked together.
-  isConfidential    Boolean  @default(false) @map("is_confidential")
+  isConfidential      Boolean  @default(false) @map("is_confidential")
   restrictedToRoleIds String[] @map("restricted_to_role_ids") @db.Uuid
 
   status DocumentStatus @default(ACTIVE)

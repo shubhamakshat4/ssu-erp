@@ -66,11 +66,11 @@ model Notification {
 
   status NotificationStatus @default(QUEUED)
 
-  queuedAt DateTime  @default(now()) @map("queued_at") @db.Timestamptz(6)
-  sentAt   DateTime? @map("sent_at") @db.Timestamptz(6)
-  readAt   DateTime? @map("read_at") @db.Timestamptz(6)
+  queuedAt      DateTime  @default(now()) @map("queued_at") @db.Timestamptz(6)
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz(6)
+  readAt        DateTime? @map("read_at") @db.Timestamptz(6)
   /// Why dispatch failed. Null unless status is FAILED.
-  failureReason String? @map("failure_reason")
+  failureReason String?   @map("failure_reason")
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)

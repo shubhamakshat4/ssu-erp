@@ -100,7 +100,7 @@ model OrgUnit {
 
   code      String
   name      String
-  shortName String? @map("short_name")
+  shortName String?     @map("short_name")
   type      OrgUnitType
 
   costCenterId String?     @map("cost_center_id") @db.Uuid
@@ -129,8 +129,8 @@ model OrgUnitHistory {
   orgUnitId String  @map("org_unit_id") @db.Uuid
   orgUnit   OrgUnit @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
 
-  name     String
-  parentId String? @map("parent_id") @db.Uuid
+  name              String
+  parentId          String? @map("parent_id") @db.Uuid
   /// platform/affiliation. No relation: cross-module reference.
   headAffiliationId String? @map("head_affiliation_id") @db.Uuid
 
@@ -231,7 +231,7 @@ model CostCenter {
 model Location {
   id String @id @default(uuid(7)) @db.Uuid
 
-  code String @unique
+  code String       @unique
   name String
   type LocationType
 

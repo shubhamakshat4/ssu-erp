@@ -1,0 +1,597 @@
+{
+  "$comment": [
+    "The university's leave policy, as data. This file is the single place any",
+    "leave rule is written down; CLAUDE.md guardrail 7 forbids one appearing in",
+    "src/, and verify:phase-8 scans for it. It lives under prisma/ rather than",
+    "src/ so that constraint is structural rather than a matter of discipline.",
+    "",
+    "Rows follow the PRD's seed table in order. Where the PRD's table and its",
+    "'additional seeds' paragraph both speak, the more specific paragraph wins:",
+    "the table says probationers may take most types ('Status: Any'), the",
+    "paragraph narrows them to CL, SL and ODL (ASM-10). The narrowing is applied",
+    "to types that draw on an entitlement. Types that deduct no balance — on",
+    "duty, leave without pay and quarantine — are not entitlements and stay open",
+    "to probationers, which is also the only reading under which an infectious",
+    "probationer can be sent home.",
+    "",
+    "Academic Leave and On Duty carry family_code ODL: policy 3.2 grants",
+    "probationers 'CL, OL & SL', and ASM-10 reads OL as official duty leave with",
+    "these two as its cadre sub-types. The family code is what lets that rule be",
+    "expressed without naming AL and OD in TypeScript.",
+    "",
+    "Every type that draws on a balance ends its fallback chain at leave without pay: PRD rule 5 says a shortfall triggers the chain \"then LWP\". Sick leave passes through earned leave on the way. Types that deduct no balance have no chain at all."
+  ],
+  "leaveTypes": [
+    {
+      "code": "CL",
+      "name": "Casual Leave",
+      "shortName": "Casual",
+      "sortOrder": 10,
+      "entitlementDays": 12,
+      "entitlementSource": "FIXED",
+      "creditMethod": "ANNUAL_UPFRONT",
+      "prorateOnJoining": true,
+      "prorationMethod": "MONTHLY_HALF_DAY_GRANULARITY",
+      "countsInterveningHolidays": false,
+      "maxConsecutiveDays": 3,
+      "allowsAuthorityOverride": true,
+      "overflowBehaviour": "LWP",
+      "lapseOn": "YEAR_END",
+      "allowsHalfDay": true,
+      "minAdvanceNoticeDays": 1,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "ASM-08 — days beyond the third become LWP unless the authority exercises discretion.",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "PROBATION",
+            "PROBATION_EXTENDED",
+            "CONFIRMED"
+          ]
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "SCL",
+      "name": "Special Casual Leave",
+      "shortName": "Special Casual",
+      "sortOrder": 20,
+      "entitlementDays": 12,
+      "entitlementSource": "FIXED",
+      "creditMethod": "ANNUAL_UPFRONT",
+      "prorateOnJoining": true,
+      "prorationMethod": "MONTHLY_HALF_DAY_GRANULARITY",
+      "countsInterveningHolidays": false,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "YEAR_END",
+      "allowsHalfDay": true,
+      "minAdvanceNoticeDays": 1,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "ASM-05 — the policy establishes SCL but never states a quantity; 12 mirrors CL.",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "CONSULTANT"
+          ],
+          "employmentStatuses": [
+            "PROBATION",
+            "PROBATION_EXTENDED",
+            "CONFIRMED"
+          ],
+          "note": "Consultants, from engagement."
+        },
+        {
+          "employmentCategories": [
+            "CONTRACT"
+          ],
+          "employmentStatuses": [
+            "PROBATION",
+            "PROBATION_EXTENDED",
+            "CONFIRMED"
+          ],
+          "minServiceMonths": 11,
+          "note": "Contract staff engaged beyond eleven months."
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "AL",
+      "name": "Academic Leave",
+      "shortName": "Academic",
+      "sortOrder": 30,
+      "familyCode": "ODL",
+      "entitlementDays": 10,
+      "entitlementSource": "FIXED",
+      "creditMethod": "ANNUAL_UPFRONT",
+      "prorateOnJoining": true,
+      "prorationMethod": "MONTHLY_HALF_DAY_GRANULARITY",
+      "countsInterveningHolidays": false,
+      "allowsAuthorityOverride": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "YEAR_END",
+      "requiresDocument": true,
+      "minAdvanceNoticeDays": 2,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "No stated maximum stretch; the Vice Chancellor may exceed the norm.",
+      "eligibility": [
+        {
+          "cadres": [
+            "TEACHING"
+          ],
+          "cadreEnforcement": "PREFERRED",
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "PROBATION",
+            "PROBATION_EXTENDED",
+            "CONFIRMED"
+          ],
+          "note": "ASM-11 — non-teaching staff may apply with a justification."
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "OD",
+      "name": "On Duty Leave",
+      "shortName": "On Duty",
+      "sortOrder": 40,
+      "familyCode": "ODL",
+      "entitlementSource": "UNLIMITED",
+      "creditMethod": "NONE",
+      "countsInterveningHolidays": false,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "deductsFromBalance": false,
+      "requiresDocument": true,
+      "minAdvanceNoticeDays": 2,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "eligibility": [
+        {
+          "cadres": [
+            "NON_TEACHING"
+          ],
+          "cadreEnforcement": "PREFERRED",
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "PROBATION",
+            "PROBATION_EXTENDED",
+            "CONFIRMED"
+          ],
+          "note": "ASM-11 — teaching staff may apply with a justification."
+        }
+      ]
+    },
+    {
+      "code": "SL",
+      "name": "Sick Leave",
+      "shortName": "Sick",
+      "sortOrder": 50,
+      "entitlementDays": 10,
+      "entitlementSource": "FIXED",
+      "creditMethod": "ANNUAL_UPFRONT",
+      "prorateOnJoining": true,
+      "prorationMethod": "MONTHLY_HALF_DAY_GRANULARITY",
+      "countsInterveningHolidays": false,
+      "overflowBehaviour": "ALLOW",
+      "carryForward": true,
+      "maxAccumulation": 30,
+      "lapseOn": "NEVER",
+      "allowsHalfDay": true,
+      "documentRequiredAfterDays": 3,
+      "allowsBackdated": true,
+      "minAdvanceNoticeDays": 0,
+      "fallbackLeaveTypeCode": "EL",
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "The only type selectable during notice period (rule 18). Retrospective filing permitted with a certificate.",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "PROBATION",
+            "PROBATION_EXTENDED",
+            "CONFIRMED",
+            "NOTICE_PERIOD"
+          ]
+        }
+      ]
+    },
+    {
+      "code": "EL",
+      "name": "Earned Leave",
+      "shortName": "Earned",
+      "sortOrder": 60,
+      "entitlementSource": "ACCRUAL",
+      "creditMethod": "MONTHLY_ACCRUAL",
+      "accrualDivisorByCadre": {
+        "TEACHING": 30,
+        "NON_TEACHING": 11
+      },
+      "prorationMethod": "NONE",
+      "countsInterveningHolidays": true,
+      "maxConsecutiveDays": 14,
+      "allowsAuthorityOverride": true,
+      "overflowBehaviour": "LWP",
+      "carryForward": true,
+      "maxAccumulation": 120,
+      "lapseOn": "NEVER",
+      "encashable": true,
+      "encashmentMinServiceYears": 10,
+      "encashableAccruedFrom": "2025-01-01",
+      "minAdvanceNoticeDays": 7,
+      "fallbackLeaveTypeCode": "LWP",
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "ASM-01, ASM-02 — accrues monthly as working days divided by the cadre divisor. ASM-04 — only balance accrued from 2025-01-01 is encashable. ASM-16 — accrues during probation but is not available until confirmation.",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ]
+        }
+      ]
+    },
+    {
+      "code": "SV",
+      "name": "Summer Vacation",
+      "shortName": "Summer",
+      "sortOrder": 70,
+      "entitlementDays": 10,
+      "entitlementSource": "FIXED",
+      "creditMethod": "ANNUAL_UPFRONT",
+      "prorateOnJoining": true,
+      "prorationMethod": "MONTHLY_HALF_DAY_GRANULARITY",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "YEAR_END",
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "Takeable only within the vacation window declared on the calendar. Departmental teaching presence below half returns a warning, not a block (policy 3.4(f)).",
+      "eligibility": [
+        {
+          "cadres": [
+            "TEACHING"
+          ],
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ]
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "SABL",
+      "name": "Sabbatical Leave",
+      "shortName": "Sabbatical",
+      "sortOrder": 80,
+      "entitlementSource": "COMMITTEE",
+      "creditMethod": "NONE",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "requiresDocument": true,
+      "requiresBond": true,
+      "minAdvanceNoticeDays": 30,
+      "approvalWorkflowCode": "LEAVE_SABBATICAL",
+      "note": "ASM-15 — the workflow branches on whether the applicant holds an external assignment.",
+      "eligibility": [
+        {
+          "cadres": [
+            "TEACHING"
+          ],
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ],
+          "minServiceMonths": 84,
+          "maxPerEvent": 365,
+          "maxInCareer": 1095,
+          "note": "Seven years' service; up to one year at a time and three years across a career."
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "STL",
+      "name": "Study Leave",
+      "shortName": "Study",
+      "sortOrder": 90,
+      "entitlementSource": "COMMITTEE",
+      "creditMethod": "NONE",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "requiresDocument": true,
+      "requiresBond": true,
+      "minAdvanceNoticeDays": 30,
+      "approvalWorkflowCode": "LEAVE_STUDY",
+      "eligibility": [
+        {
+          "cadres": [
+            "TEACHING"
+          ],
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ],
+          "minServiceMonths": 36,
+          "maxPerEvent": 1095,
+          "note": "Three years' service; up to three years at a time."
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "EOL",
+      "name": "Extraordinary Leave",
+      "shortName": "Extraordinary",
+      "sortOrder": 100,
+      "entitlementSource": "COMMITTEE",
+      "creditMethod": "NONE",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "requiresDocument": true,
+      "minAdvanceNoticeDays": 30,
+      "approvalWorkflowCode": "LEAVE_COMMITTEE",
+      "note": "Pay status is not stated in the PRD; seeded as paid, and a single flag to change if it is not.",
+      "eligibility": [
+        {
+          "cadres": [
+            "TEACHING"
+          ],
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ],
+          "minServiceMonths": 48,
+          "maxPerEvent": 730,
+          "note": "Four years' service; up to two years at a time. 'Permanent' read as a confirmed regular employee."
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "MTL",
+      "name": "Maternity Leave",
+      "shortName": "Maternity",
+      "sortOrder": 110,
+      "entitlementDays": 180,
+      "entitlementSource": "FIXED",
+      "creditMethod": "PER_EVENT",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "requiresDocument": true,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "ASM-09 — the six to eight weeks of pre-natal leave fall within the 180 days, not on top of them.",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ],
+          "gender": "FEMALE",
+          "maxPerEvent": 180,
+          "maxEventsInCareer": 2,
+          "requiresMinDaysWorked": 160,
+          "note": "160 days worked in the preceding twelve months; two children."
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "PTL",
+      "name": "Paternity Leave",
+      "shortName": "Paternity",
+      "sortOrder": 120,
+      "entitlementDays": 15,
+      "entitlementSource": "FIXED",
+      "creditMethod": "PER_EVENT",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "requiresDocument": true,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ],
+          "gender": "MALE",
+          "maxPerEvent": 15,
+          "maxEventsInCareer": 2
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "ADPL",
+      "name": "Adoption Leave",
+      "shortName": "Adoption",
+      "sortOrder": 130,
+      "entitlementDays": 180,
+      "entitlementSource": "COMMITTEE",
+      "creditMethod": "PER_EVENT",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "requiresDocument": true,
+      "approvalWorkflowCode": "LEAVE_COMMITTEE",
+      "note": "ASM-07 — 180 days is a suggested pre-fill; the committee's entered figure governs.",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ]
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "SURL",
+      "name": "Surrogacy Leave",
+      "shortName": "Surrogacy",
+      "sortOrder": 140,
+      "entitlementDays": 180,
+      "entitlementSource": "COMMITTEE",
+      "creditMethod": "PER_EVENT",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "requiresDocument": true,
+      "approvalWorkflowCode": "LEAVE_COMMITTEE",
+      "note": "ASM-07 — as adoption leave.",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ]
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "COFF",
+      "name": "Compensatory Off",
+      "shortName": "Comp Off",
+      "sortOrder": 150,
+      "entitlementSource": "EARNED_FROM_ATTENDANCE",
+      "creditMethod": "PER_EVENT",
+      "countsInterveningHolidays": false,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "FIXED_DAYS",
+      "lapseAfterDays": 90,
+      "allowsHalfDay": true,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "ASM-12 — non-teaching only. Earned from attendance, which arrives in Release 2; the balance is creditable by hand until then.",
+      "eligibility": [
+        {
+          "cadres": [
+            "NON_TEACHING"
+          ],
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "CONFIRMED"
+          ]
+        }
+      ],
+      "fallbackLeaveTypeCode": "LWP"
+    },
+    {
+      "code": "LWP",
+      "name": "Leave Without Pay",
+      "shortName": "LWP",
+      "sortOrder": 160,
+      "entitlementSource": "UNLIMITED",
+      "creditMethod": "NONE",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "isPaid": false,
+      "deductsFromBalance": false,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "The end of every fallback chain, so it has to admit everyone the chain can reach.",
+      "eligibility": [
+        {
+          "employmentStatuses": [
+            "PROBATION",
+            "PROBATION_EXTENDED",
+            "CONFIRMED"
+          ],
+          "maxPerEvent": 90,
+          "note": "Up to three months at a time."
+        }
+      ]
+    },
+    {
+      "code": "QL",
+      "name": "Quarantine Leave",
+      "shortName": "Quarantine",
+      "sortOrder": 170,
+      "entitlementDays": 14,
+      "entitlementSource": "FIXED",
+      "creditMethod": "PER_EVENT",
+      "countsInterveningHolidays": true,
+      "overflowBehaviour": "ALLOW",
+      "lapseOn": "NEVER",
+      "deductsFromBalance": false,
+      "requiresDocument": true,
+      "allowsBackdated": true,
+      "approvalWorkflowCode": "LEAVE_STANDARD",
+      "note": "ASM-06 — paid, over and above every other entitlement, debiting no balance. Five to fourteen days per occurrence; the floor is a matter for the certifying doctor and is not modelled.",
+      "eligibility": [
+        {
+          "employmentCategories": [
+            "REGULAR"
+          ],
+          "employmentStatuses": [
+            "PROBATION",
+            "PROBATION_EXTENDED",
+            "CONFIRMED"
+          ],
+          "maxPerEvent": 14
+        }
+      ]
+    }
+  ],
+  "combinations": [
+    {
+      "a": "CL",
+      "b": "SL",
+      "isAllowed": false,
+      "note": "Casual leave may not be combined with sick leave."
+    },
+    {
+      "a": "CL",
+      "b": "EL",
+      "isAllowed": false,
+      "note": "Casual leave may not be combined with earned leave."
+    },
+    {
+      "a": "EL",
+      "b": "SL",
+      "isAllowed": true,
+      "note": "Permitted where a medical certificate is produced."
+    },
+    {
+      "a": "AL",
+      "b": "EL",
+      "isAllowed": true,
+      "note": "Academic leave may be combined with earned leave."
+    }
+  ]
+}

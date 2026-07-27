@@ -83,8 +83,8 @@ model Affiliation {
   /// platform/organisation. No relation: cross-module reference.
   legalEntityId String? @map("legal_entity_id") @db.Uuid
 
-  assignments    AffiliationAssignment[]
-  statusHistory  EmploymentStatusHistory[]
+  assignments   AffiliationAssignment[]
+  statusHistory EmploymentStatusHistory[]
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -107,11 +107,11 @@ model AffiliationAssignment {
   affiliation   Affiliation @relation(fields: [affiliationId], references: [id], onDelete: Restrict)
 
   /// All six point at platform/organisation. No relations: cross-module.
-  orgUnitId      String? @map("org_unit_id") @db.Uuid
-  designationId  String? @map("designation_id") @db.Uuid
-  gradeId        String? @map("grade_id") @db.Uuid
-  costCenterId   String? @map("cost_center_id") @db.Uuid
-  locationId     String? @map("location_id") @db.Uuid
+  orgUnitId     String? @map("org_unit_id") @db.Uuid
+  designationId String? @map("designation_id") @db.Uuid
+  gradeId       String? @map("grade_id") @db.Uuid
+  costCenterId  String? @map("cost_center_id") @db.Uuid
+  locationId    String? @map("location_id") @db.Uuid
 
   /// Within this module, so a real reference — but self-referential, and
   /// resolved as of a date rather than followed as a relation.

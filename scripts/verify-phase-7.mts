@@ -16,7 +16,7 @@
  * clients means two connection pools against the same Neon endpoint, and
  * under load they starve each other rather than sharing.
  */
-import { wakeDatabase } from './wake-db.mts';
+import { wakeDatabase } from './wake-db';
 import { events } from '../src/lib/events';
 import { db } from '../src/lib/db';
 import { isErr, type Result } from '../src/lib/result';

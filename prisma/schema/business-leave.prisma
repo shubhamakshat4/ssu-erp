@@ -1,0 +1,244 @@
+// business/leave — Leave configuration (Phase 8).
+//
+// The heart of the system, and the reason it is worth building at all: every
+// leave rule in the university's policy is a row in these three tables, not a
+// branch in TypeScript. Changing casual leave's three-day stretch to five is an
+// edit in a screen, not a release.
+//
+// That is a constraint on the code as much as on the schema. CLAUDE.md
+// guardrail 7 forbids a hardcoded leave rule anywhere in src/, and Phase 8's
+// acceptance criterion asserts it. The seed lives in prisma/seed/data, outside
+// src/, and verify:phase-8 scans for leftovers.
+//
+// `approval_workflow_code` points at platform/approval and
+// `fallback_leave_type_code` at another row in this table — both by code, not
+// by id, because both are configuration a human edits and a code is what a
+// human recognises.
+
+/// Where the number of days comes from.
+enum EntitlementSource {
+  /// A fixed number per leave year, from `entitlement_days`.
+  FIXED
+  /// Accrued over time; see `accrual_divisor_by_cadre`.
+  ACCRUAL
+  /// A committee enters the number per case (ASM-07).
+  COMMITTEE
+  /// Earned from attendance — compensatory off (Release 2).
+  EARNED_FROM_ATTENDANCE
+  /// No entitlement to exhaust.
+  UNLIMITED
+}
+
+enum CreditMethod {
+  ANNUAL_UPFRONT
+  MONTHLY_ACCRUAL
+  PER_EVENT
+  NONE
+}
+
+/// What happens to the days beyond `max_consecutive_days`.
+///
+/// ASM-08's `LWP_UNLESS_OVERRIDDEN` is this pair, not a third value: casual
+/// leave is `LWP` with `allows_authority_override` set, so the authority's
+/// discretion is a recorded act rather than a silent default.
+enum OverflowBehaviour {
+  LWP
+  REJECT
+  ALLOW
+}
+
+enum LapseRule {
+  YEAR_END
+  FIXED_DAYS
+  NEVER
+}
+
+/// ASM-18, derived from the policy's own worked example: joining on or before
+/// the 15th credits a full month, on or after the 16th credits half.
+enum ProrationMethod {
+  MONTHLY_HALF_DAY_GRANULARITY
+  NONE
+}
+
+enum LeaveTypeStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// How hard the cadre list in an eligibility rule bites.
+///
+/// ASM-11: academic leave defaults to teaching staff and on-duty to
+/// non-teaching, but neither is exclusive — a non-teaching employee attending a
+/// conference has to be able to apply for something. PREFERRED admits the other
+/// cadre with a mandatory justification; STRICT does not admit them at all.
+enum CadreEnforcement {
+  STRICT
+  PREFERRED
+}
+
+model LeaveType {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code      String @unique @db.VarChar(16)
+  name      String
+  shortName String @map("short_name") @db.VarChar(32)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  status LeaveTypeStatus @default(ACTIVE)
+
+  /// Groups the two official-duty sub-types under one policy name (ASM-10,
+  /// ASM-11). Policy 3.2 grants probationers "CL, OL & SL" where OL is official
+  /// duty leave; without this the rule would have to name AL and OD in code.
+  familyCode String? @map("family_code") @db.VarChar(16)
+
+  // --- Entitlement -------------------------------------------------------
+
+  entitlementDays       Decimal?          @map("entitlement_days") @db.Decimal(6, 2)
+  entitlementSource     EntitlementSource @map("entitlement_source")
+  creditMethod          CreditMethod      @map("credit_method")
+  /// {"TEACHING":30,"NON_TEACHING":11} — working days in the month divided by
+  /// this gives the month's accrual (ASM-01, ASM-02).
+  accrualDivisorByCadre Json?             @map("accrual_divisor_by_cadre")
+  prorateOnJoining      Boolean           @default(false) @map("prorate_on_joining")
+  prorationMethod       ProrationMethod   @default(NONE) @map("proration_method")
+
+  // --- Day counting ------------------------------------------------------
+
+  /// The single most consequential column in the schema. False for casual and
+  /// sick leave, true for earned and maternity: the same dates cost a different
+  /// number of days depending on this flag.
+  countsInterveningHolidays  Boolean @map("counts_intervening_holidays")
+  allowsPrefixSuffixHolidays Boolean @default(true) @map("allows_prefix_suffix_holidays")
+
+  // --- Limits ------------------------------------------------------------
+
+  maxConsecutiveDays      Int?              @map("max_consecutive_days")
+  allowsAuthorityOverride Boolean           @default(false) @map("allows_authority_override")
+  overflowBehaviour       OverflowBehaviour @default(REJECT) @map("overflow_behaviour")
+
+  // --- Carry forward, lapse, encashment ----------------------------------
+
+  carryForward    Boolean   @default(false) @map("carry_forward")
+  maxAccumulation Decimal?  @map("max_accumulation") @db.Decimal(6, 2)
+  lapseOn         LapseRule @default(YEAR_END) @map("lapse_on")
+  /// Comp off expires this many days after it is earned.
+  lapseAfterDays  Int?      @map("lapse_after_days")
+
+  encashable                Boolean   @default(false)
+  encashmentMinServiceYears Int?      @map("encashment_min_service_years")
+  /// Only balance accrued on or after this date may be encashed (ASM-04).
+  encashableAccruedFrom     DateTime? @map("encashable_accrued_from") @db.Date
+
+  // --- Application behaviour ---------------------------------------------
+
+  allowsHalfDay      Boolean @default(false) @map("allows_half_day")
+  isPaid             Boolean @default(true) @map("is_paid")
+  /// False for quarantine leave (ASM-06) and for unlimited types.
+  deductsFromBalance Boolean @default(true) @map("deducts_from_balance")
+
+  requiresDocument          Boolean @default(false) @map("requires_document")
+  /// Sick leave beyond three days needs a certificate even though shorter
+  /// spells do not, so the threshold is separate from the flag.
+  documentRequiredAfterDays Int?    @map("document_required_after_days")
+
+  requiresReliever     Boolean @default(false) @map("requires_reliever")
+  minAdvanceNoticeDays Int?    @map("min_advance_notice_days")
+  allowsBackdated      Boolean @default(false) @map("allows_backdated")
+  requiresBond         Boolean @default(false) @map("requires_bond")
+
+  /// Where unmet days go when the balance runs out: SL → EL → LWP. Null ends
+  /// the chain. Walking codes rather than naming LWP in code is what keeps the
+  /// overflow rule out of TypeScript.
+  fallbackLeaveTypeCode String? @map("fallback_leave_type_code") @db.VarChar(16)
+
+  /// platform/approval workflow code. No relation: cross-module.
+  approvalWorkflowCode String? @map("approval_workflow_code") @db.VarChar(64)
+
+  eligibility     LeaveTypeEligibility[]
+  combinationsAsA LeaveTypeCombination[] @relation("combination_a")
+  combinationsAsB LeaveTypeCombination[] @relation("combination_b")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([status, sortOrder])
+  @@index([familyCode])
+  @@map("leave_type")
+}
+
+/// Who may take a leave type, and how much of it.
+///
+/// Several rules per type are permitted so that, for example, a type can admit
+/// one cadre on one set of terms and another cadre on different terms. A person
+/// is eligible if any rule admits them.
+model LeaveTypeEligibility {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  leaveTypeId String    @map("leave_type_id") @db.Uuid
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+
+  /// Empty array means "any". Values mirror platform/affiliation's enums but
+  /// are stored as text: a cross-module enum would couple the two migrations.
+  cadres               String[] @default([])
+  employmentCategories String[] @default([]) @map("employment_categories")
+  employmentStatuses   String[] @default([]) @map("employment_statuses")
+
+  cadreEnforcement CadreEnforcement @default(STRICT) @map("cadre_enforcement")
+
+  minServiceMonths Int?    @map("min_service_months")
+  gender           String? @db.VarChar(16)
+
+  /// Career maximum in days — three years of sabbatical across a career.
+  maxInCareer           Decimal? @map("max_in_career") @db.Decimal(6, 2)
+  /// Career maximum in occurrences — maternity and paternity leave for two
+  /// children. Separate from `max_in_career` because one counts days and the
+  /// other counts events, and one column would have to guess which was meant.
+  maxEventsInCareer     Int?     @map("max_events_in_career")
+  /// Per-occurrence maximum — fourteen days of quarantine, ninety of LWP.
+  maxPerEvent           Decimal? @map("max_per_event") @db.Decimal(6, 2)
+  /// Maternity leave requires 160 days worked in the preceding twelve months.
+  requiresMinDaysWorked Int?     @map("requires_min_days_worked")
+
+  note String?
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([leaveTypeId])
+  @@map("leave_type_eligibility")
+}
+
+/// Whether two leave types may abut or overlap.
+///
+/// Stored once per unordered pair with the two ids in ascending order, and read
+/// through a helper that orders the arguments the same way. Storing both
+/// directions would let the matrix contradict itself — CL+SL prohibited one way
+/// and permitted the other — and the acceptance criterion is that it is
+/// symmetric.
+model LeaveTypeCombination {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  leaveTypeAId String    @map("leave_type_a_id") @db.Uuid
+  leaveTypeA   LeaveType @relation("combination_a", fields: [leaveTypeAId], references: [id], onDelete: Cascade)
+  leaveTypeBId String    @map("leave_type_b_id") @db.Uuid
+  leaveTypeB   LeaveType @relation("combination_b", fields: [leaveTypeBId], references: [id], onDelete: Cascade)
+
+  isAllowed Boolean @map("is_allowed")
+  note      String?
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([leaveTypeAId, leaveTypeBId])
+  @@index([leaveTypeBId])
+  @@map("leave_type_combination")
+}
