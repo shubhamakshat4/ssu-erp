@@ -12,6 +12,7 @@
 import type { PermissionCode, ScopeType } from '@/modules/platform/access/domain/permissions';
 
 export interface RoleGrant {
+  readonly roleId: string;
   readonly roleCode: string;
   readonly permissions: readonly PermissionCode[];
   readonly scopeType: ScopeType;

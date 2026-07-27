@@ -1,0 +1,68 @@
+// platform/document — Upload, versioning, expiry, access control.
+//
+// File bytes live in a `bytea` column for the proof of concept, behind a
+// `FileStorage` interface. That is a deliberate, temporary choice: it keeps the
+// POC to one dependency, and the interface exists so an S3 or R2
+// implementation is a drop-in rather than a migration of every call site.
+//
+// `owner_id` is polymorphic by design — a document hangs off a person, an
+// affiliation, a leave application or a committee decision — so it carries no
+// foreign key and `owner_type` says which module owns it.
+
+enum DocumentStatus {
+  ACTIVE
+  SUPERSEDED
+  ARCHIVED
+}
+
+model Document {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// Which module's entity this belongs to, e.g. `person`, `leave_application`.
+  ownerType String @map("owner_type")
+  ownerId   String @map("owner_id") @db.Uuid
+  /// Free-form but conventional: MEDICAL_CERTIFICATE, BOND, CONTRACT, DEGREE.
+  category  String
+
+  fileName String @map("file_name")
+  /// Where the bytes live, in whatever the active FileStorage driver's terms.
+  /// For the Postgres driver this is the document id; for S3 it is the key.
+  storageKey String @map("storage_key")
+  /// Postgres driver only. Null once an object-store driver holds the bytes.
+  content    Bytes?
+  mimeType   String @map("mime_type")
+  sizeBytes  Int    @map("size_bytes")
+  /// SHA-256 of the bytes. Detects a corrupted or swapped file.
+  checksum   String
+
+  version Int @default(1)
+  /// The document this one replaces. Old versions stay readable.
+  supersedesDocumentId String?    @unique @map("supersedes_document_id") @db.Uuid
+  supersedes           Document?  @relation("DocumentVersion", fields: [supersedesDocumentId], references: [id], onDelete: Restrict)
+  supersededBy         Document?  @relation("DocumentVersion")
+
+  uploadedBy String?  @map("uploaded_by") @db.Uuid
+  uploadedAt DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+
+  validFrom DateTime? @map("valid_from") @db.Date
+  expiresOn DateTime? @map("expires_on") @db.Date
+
+  /// A confidential document is visible only to the roles listed. Empty means
+  /// "confidential to nobody in particular", which is the same as not
+  /// confidential — so the flag and the list are checked together.
+  isConfidential    Boolean  @default(false) @map("is_confidential")
+  restrictedToRoleIds String[] @map("restricted_to_role_ids") @db.Uuid
+
+  status DocumentStatus @default(ACTIVE)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([ownerType, ownerId, category])
+  @@index([expiresOn])
+  @@index([status])
+  @@map("document")
+}

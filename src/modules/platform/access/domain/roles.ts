@@ -37,6 +37,7 @@ const EMPLOYEE: PermissionCode[] = [
   P.ORG_UNIT_READ,
   P.DESIGNATION_READ,
   P.CALENDAR_READ,
+  P.DOCUMENT_READ,
 ];
 
 /** A line manager: their own team, plus approvals. */
@@ -53,6 +54,7 @@ const HR_EXECUTIVE: PermissionCode[] = [
   P.AFFILIATION_UPDATE,
   P.ASSIGNMENT_CREATE,
   P.EMPLOYMENT_STATUS_CHANGE,
+  P.DOCUMENT_UPLOAD,
 ];
 
 /** Full HR. The difference from HR_EXECUTIVE is the unmask permissions. */
@@ -68,6 +70,9 @@ const HR_MANAGER: PermissionCode[] = [
   P.LOCATION_MANAGE,
   P.LEGAL_ENTITY_READ,
   P.CALENDAR_MANAGE,
+  P.DOCUMENT_MANAGE,
+  P.NOTIFICATION_READ_ALL,
+  P.NOTIFICATION_MANAGE,
   P.NUMBERING_SCHEME_READ,
   P.AUDIT_READ,
 ];

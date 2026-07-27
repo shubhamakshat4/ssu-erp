@@ -23,6 +23,12 @@ export interface Actor {
   readonly displayName: string;
   readonly permissions: ReadonlySet<PermissionCode>;
   readonly scopes: readonly PermissionScope[];
+  /**
+   * Roles held, by id. Document access is granted to roles rather than to
+   * permissions — a POSH complaint is restricted to named roles, not to
+   * everyone who can read documents — so the ids have to travel with the actor.
+   */
+  readonly roleIds: readonly string[];
 
   /**
    * The role grants behind those permissions. Absent on system and bootstrap

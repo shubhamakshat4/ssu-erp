@@ -16,6 +16,7 @@ const READ = PERMISSIONS.PERSON_READ;
 const UNMASK = PERMISSIONS.PERSON_IDENTIFIER_UNMASK;
 
 const grant = (overrides: Partial<RoleGrant> = {}): RoleGrant => ({
+  roleId: 'role-employee',
   roleCode: 'EMPLOYEE',
   permissions: [READ],
   scopeType: 'SELF',

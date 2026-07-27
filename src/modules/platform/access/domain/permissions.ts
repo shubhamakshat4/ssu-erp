@@ -12,6 +12,8 @@
  * looks exactly like "correctly denied".
  */
 
+import { AUDIT_PERMISSIONS } from '@/modules/platform/audit/api';
+
 export const PERMISSIONS = {
   // platform/identity
   PERSON_READ: 'identity.person.read',
@@ -48,12 +50,22 @@ export const PERMISSIONS = {
   CALENDAR_READ: 'calendar.calendar.read',
   CALENDAR_MANAGE: 'calendar.calendar.manage',
 
+  // platform/document
+  DOCUMENT_READ: 'document.document.read',
+  DOCUMENT_UPLOAD: 'document.document.upload',
+  DOCUMENT_MANAGE: 'document.document.manage',
+
+  // platform/notification
+  NOTIFICATION_READ_ALL: 'notification.notification.read_all',
+  NOTIFICATION_MANAGE: 'notification.template.manage',
+
   // platform/masterdata
   NUMBERING_SCHEME_READ: 'masterdata.numbering.read',
   NUMBERING_SCHEME_MANAGE: 'masterdata.numbering.manage',
 
   // platform/audit
-  AUDIT_READ: 'audit.log.read',
+  // Owned by platform/audit, so the two cannot drift apart.
+  AUDIT_READ: AUDIT_PERMISSIONS.LOG_READ,
 
   // platform/access — administering access itself
   ROLE_READ: 'access.role.read',

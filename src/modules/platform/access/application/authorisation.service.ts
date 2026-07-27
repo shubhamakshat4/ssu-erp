@@ -30,6 +30,7 @@ export async function loadRoleGrants(
     .filter((assignment) => isGrantActive(assignment, asOf))
     .filter((assignment) => assignment.role.status === 'ACTIVE' && assignment.role.deletedAt === null)
     .map((assignment) => ({
+      roleId: assignment.role.id,
       roleCode: assignment.role.code,
       permissions: assignment.role.permissions.map((row) => row.permission.code as PermissionCode),
       scopeType: assignment.scopeType,

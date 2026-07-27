@@ -1,0 +1,84 @@
+// platform/notification — Templates, dispatch, in-app inbox.
+//
+// There is no real email in the proof of concept. Two surfaces stand in for it:
+// an in-app inbox, and a "sent mail" viewer that renders what *would* have been
+// emailed, so a demo can show the notification without anyone owning a mailbox.
+//
+// Dispatch must never fail the business transaction that triggered it. A leave
+// approval that rolls back because a template was missing is a far worse
+// outcome than an approval nobody was told about.
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+  READ
+}
+
+model NotificationTemplate {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code    String              @unique
+  channel NotificationChannel @default(IN_APP)
+  locale  String              @default("en")
+
+  /// Mustache-style `{{placeholders}}`, filled from the notification payload.
+  subjectTemplate String @map("subject_template")
+  bodyTemplate    String @map("body_template")
+
+  status MasterStatus @default(ACTIVE)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@map("notification_template")
+}
+
+model Notification {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// platform/identity. No relation: cross-module reference.
+  recipientPersonId String              @map("recipient_person_id") @db.Uuid
+  templateCode      String              @map("template_code")
+  channel           NotificationChannel @default(IN_APP)
+
+  /// The values the template was rendered with. Kept so the sent-mail viewer
+  /// can show what was actually said, not what a since-edited template says now.
+  payload Json?
+
+  /// What the notification is about, so the inbox can link to it.
+  entityType String? @map("entity_type")
+  entityId   String? @map("entity_id") @db.Uuid
+
+  /// Rendered at dispatch, not on read. A template edited later must not
+  /// rewrite a message somebody has already received.
+  subject String
+  body    String
+
+  status NotificationStatus @default(QUEUED)
+
+  queuedAt DateTime  @default(now()) @map("queued_at") @db.Timestamptz(6)
+  sentAt   DateTime? @map("sent_at") @db.Timestamptz(6)
+  readAt   DateTime? @map("read_at") @db.Timestamptz(6)
+  /// Why dispatch failed. Null unless status is FAILED.
+  failureReason String? @map("failure_reason")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([recipientPersonId, status, queuedAt])
+  @@index([entityType, entityId])
+  @@map("notification")
+}

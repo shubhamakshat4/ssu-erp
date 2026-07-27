@@ -5,4 +5,23 @@
  * nowhere else (CLAUDE.md §2.3). Contracts are additive: add exports,
  * never remove, rename or repurpose one.
  */
-export {};
+export {
+  downloadDocument,
+  getDocuments,
+  getExpiringDocuments,
+  uploadDocument,
+  type DocumentView,
+  type UploadDocumentInput,
+} from '@/modules/platform/document/application/document.service';
+
+export {
+  ALLOWED_MIME_TYPES,
+  DOCUMENT_CATEGORIES,
+  MAX_FILE_BYTES,
+  canViewDocument,
+  daysUntilExpiry,
+  expiryState,
+  validateUpload,
+  type DocumentCategory,
+  type ExpiryState,
+} from '@/modules/platform/document/domain/document';

@@ -71,6 +71,7 @@ export async function authenticate(
     displayName: account.username,
     permissions: new Set<PermissionCode>(),
     scopes: [],
+    roleIds: [],
     ipAddress: metadata.ipAddress ?? null,
     userAgent: metadata.userAgent ?? null,
     requestId: null,

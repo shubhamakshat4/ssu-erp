@@ -43,3 +43,45 @@ export async function insertAuditRows(rows: readonly AuditRow[], tx?: Tx): Promi
     })),
   });
 }
+
+export interface AuditQueryFilters {
+  readonly entityType?: string;
+  readonly entityId?: string;
+  readonly actorUserId?: string;
+  readonly action?: AuditAction;
+  readonly from?: Date;
+  readonly to?: Date;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+/** Newest first — the audit viewer is almost always answering "what just happened". */
+export async function queryAuditRows(filters: AuditQueryFilters, tx?: Tx) {
+  const db = handle(tx);
+  const page = Math.max(filters.page, 1);
+  const pageSize = filters.pageSize;
+
+  const where: Prisma.AuditLogWhereInput = {};
+  if (filters.entityType !== undefined) where.entityType = filters.entityType;
+  if (filters.entityId !== undefined) where.entityId = filters.entityId;
+  if (filters.actorUserId !== undefined) where.actorUserId = filters.actorUserId;
+  if (filters.action !== undefined) where.action = filters.action;
+  if (filters.from !== undefined || filters.to !== undefined) {
+    where.occurredAt = {
+      ...(filters.from !== undefined ? { gte: filters.from } : {}),
+      ...(filters.to !== undefined ? { lte: filters.to } : {}),
+    };
+  }
+
+  const [rows, total] = await Promise.all([
+    db.auditLog.findMany({
+      where,
+      orderBy: { occurredAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    db.auditLog.count({ where }),
+  ]);
+
+  return { rows, total, page, pageSize };
+}
