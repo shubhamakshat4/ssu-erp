@@ -36,6 +36,7 @@ const EMPLOYEE: PermissionCode[] = [
   P.EMPLOYMENT_STATUS_READ,
   P.ORG_UNIT_READ,
   P.DESIGNATION_READ,
+  P.CALENDAR_READ,
 ];
 
 /** A line manager: their own team, plus approvals. */
@@ -66,6 +67,7 @@ const HR_MANAGER: PermissionCode[] = [
   P.COST_CENTER_MANAGE,
   P.LOCATION_MANAGE,
   P.LEGAL_ENTITY_READ,
+  P.CALENDAR_MANAGE,
   P.NUMBERING_SCHEME_READ,
   P.AUDIT_READ,
 ];

@@ -1,0 +1,132 @@
+// platform/calendar — Working patterns, holidays, working-day calculation.
+//
+// Nothing anywhere else may compute working days. Every earned-leave accrual,
+// every day count on a leave application and every year-end calculation
+// resolves through this module, so a second implementation somewhere else would
+// not be a duplication — it would be a second, silently different answer.
+//
+// `legal_entity_id`, `location_id` and `org_unit_id` point at
+// platform/organisation: plain UUIDs, no relation, no foreign key.
+
+enum HolidayType {
+  NATIONAL
+  FESTIVAL
+  /// Declared by the university rather than by statute.
+  DECLARED
+  /// Optional holidays an employee may choose to take, per policy.
+  RESTRICTED
+}
+
+enum CalendarStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Calendar {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  name String
+  year Int
+
+  /// All three point at platform/organisation. No relations: cross-module.
+  /// Resolution runs org unit (and its ancestors) → location → entity default.
+  legalEntityId String? @map("legal_entity_id") @db.Uuid
+  locationId    String? @map("location_id") @db.Uuid
+  orgUnitId     String? @map("org_unit_id") @db.Uuid
+
+  /// The fallback for a legal entity when nothing more specific matches.
+  isDefault Boolean        @default(false) @map("is_default")
+  status    CalendarStatus @default(ACTIVE)
+
+  workingPatterns   CalendarWorkingPattern[]
+  holidays          Holiday[]
+  declaredVacations DeclaredVacation[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([year, status])
+  @@index([orgUnitId, year])
+  @@index([locationId, year])
+  @@map("calendar")
+}
+
+/// One row per weekday, optionally per occurrence within the month.
+///
+/// `week_of_month` is what makes alternate Saturdays expressible: a row for
+/// Saturday with week_of_month 2 and another with 4, both non-working, leaves
+/// the 1st, 3rd and 5th Saturdays working (ASM-02).
+model CalendarWorkingPattern {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  calendarId String   @map("calendar_id") @db.Uuid
+  calendar   Calendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  /// 0 = Sunday through 6 = Saturday, matching JavaScript's getUTCDay().
+  dayOfWeek Int     @map("day_of_week")
+  isWorking Boolean @default(true) @map("is_working")
+  isHalfDay Boolean @default(false) @map("is_half_day")
+
+  /// 1–5, the nth occurrence of that weekday in the month. NULL means every week.
+  weekOfMonth Int? @map("week_of_month")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([calendarId, dayOfWeek, weekOfMonth])
+  @@map("calendar_working_pattern")
+}
+
+model Holiday {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  calendarId String   @map("calendar_id") @db.Uuid
+  calendar   Calendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  date DateTime    @db.Date
+  name String
+  type HolidayType @default(FESTIVAL)
+
+  /// A restricted holiday an employee may choose. Not excluded from a leave
+  /// day count unless actually taken.
+  isOptional Boolean @default(false) @map("is_optional")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([calendarId, date, name])
+  @@index([calendarId, date])
+  @@map("holiday")
+}
+
+/// A declared vacation window, such as summer vacation for teaching staff.
+/// Summer Vacation leave may only be taken inside one of these.
+model DeclaredVacation {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  calendarId String   @map("calendar_id") @db.Uuid
+  calendar   Calendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  name      String
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+
+  /// Empty means every cadre. Usually [TEACHING] — non-teaching staff do not
+  /// receive summer vacation, which is why their earned-leave accrual differs.
+  appliesToCadre Cadre[] @map("applies_to_cadre")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([calendarId, startDate])
+  @@map("declared_vacation")
+}

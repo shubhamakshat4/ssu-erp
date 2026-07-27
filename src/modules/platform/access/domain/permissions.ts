@@ -44,6 +44,10 @@ export const PERMISSIONS = {
   LEGAL_ENTITY_READ: 'organisation.legal_entity.read',
   LEGAL_ENTITY_MANAGE: 'organisation.legal_entity.manage',
 
+  // platform/calendar
+  CALENDAR_READ: 'calendar.calendar.read',
+  CALENDAR_MANAGE: 'calendar.calendar.manage',
+
   // platform/masterdata
   NUMBERING_SCHEME_READ: 'masterdata.numbering.read',
   NUMBERING_SCHEME_MANAGE: 'masterdata.numbering.manage',
