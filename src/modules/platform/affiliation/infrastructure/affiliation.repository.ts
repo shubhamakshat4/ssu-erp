@@ -192,3 +192,46 @@ export async function findPersonIdsInOrgUnits(
 
   return [...new Set(rows.map((row) => row.affiliation.personId))];
 }
+
+/**
+ * Active affiliations holding a designation on a date, with their org unit.
+ *
+ * One query. The approval router asks this for every request, and resolving it
+ * by walking every affiliation's assignment history was an N+1 that exhausted
+ * the connection pool against a remote database.
+ */
+export async function findAffiliationsHoldingDesignation(
+  designationId: string,
+  asOf: Date,
+  tx?: Tx,
+): Promise<{ affiliationId: string; orgUnitId: string | null }[]> {
+  const rows = await handle(tx).affiliationAssignment.findMany({
+    where: {
+      designationId,
+      assignmentType: 'PRIMARY',
+      deletedAt: null,
+      effectiveFrom: { lte: asOf },
+      OR: [{ effectiveTo: null }, { effectiveTo: { gte: asOf } }],
+      affiliation: { status: 'ACTIVE', deletedAt: null },
+    },
+    select: { affiliationId: true, orgUnitId: true },
+  });
+
+  // Distinct by affiliation: an additional charge could match too.
+  const seen = new Map<string, { affiliationId: string; orgUnitId: string | null }>();
+  for (const row of rows) if (!seen.has(row.affiliationId)) seen.set(row.affiliationId, row);
+  return [...seen.values()];
+}
+
+/** Active affiliations belonging to any of these people. One query. */
+export async function findActiveAffiliationsForPeople(
+  personIds: readonly string[],
+  tx?: Tx,
+): Promise<string[]> {
+  if (personIds.length === 0) return [];
+  const rows = await handle(tx).affiliation.findMany({
+    where: { personId: { in: [...personIds] }, status: 'ACTIVE', deletedAt: null },
+    select: { id: true },
+  });
+  return rows.map((row) => row.id);
+}

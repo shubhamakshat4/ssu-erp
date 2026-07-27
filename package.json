@@ -21,6 +21,7 @@
     "verify:phase-3": "tsx scripts/verify-phase-3.mts",
     "verify:phase-4": "tsx scripts/verify-phase-4.mts",
     "verify:phase-5": "tsx scripts/verify-phase-5.mts",
+    "verify:phase-6": "tsx scripts/verify-phase-6.mts",
     "db:check": "node --env-file=.env scripts/check-db.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

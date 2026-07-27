@@ -29,6 +29,8 @@ import {
 } from '@/modules/platform/affiliation/domain/affiliation';
 import {
   closeAssignment,
+  findActiveAffiliationsForPeople,
+  findAffiliationsHoldingDesignation,
   findPersonIdsInOrgUnits,
   countActiveAssignmentsByOrgUnit,
   closeStatusPeriod,
@@ -922,4 +924,31 @@ export async function getPersonIdsInScope(
       return actor.personId === null ? inUnits : [...new Set([...inUnits, actor.personId])];
     }
   }
+}
+
+/**
+ * Active affiliations holding a designation on a date, with their org unit.
+ *
+ * The approval router needs this to find whoever holds the approving-authority
+ * designation, and needs their unit to pick the *nearest* one — a university
+ * has several Deans, and a request must reach the applicant's.
+ */
+export async function getAffiliationsHoldingDesignation(
+  actor: Actor,
+  designationId: string,
+  asOf: Date = new Date(),
+): Promise<Result<readonly { affiliationId: string; orgUnitId: string | null }[]>> {
+  const allowed = requirePermission(actor, PERMISSIONS.ASSIGNMENT_READ);
+  if (isErr(allowed)) return allowed;
+  return ok(await findAffiliationsHoldingDesignation(designationId, asOf));
+}
+
+/** Active affiliations belonging to any of these people. */
+export async function getActiveAffiliationIdsForPeople(
+  actor: Actor,
+  personIds: readonly string[],
+): Promise<Result<readonly string[]>> {
+  const allowed = requirePermission(actor, PERMISSIONS.AFFILIATION_READ);
+  if (isErr(allowed)) return allowed;
+  return ok(await findActiveAffiliationsForPeople(personIds));
 }

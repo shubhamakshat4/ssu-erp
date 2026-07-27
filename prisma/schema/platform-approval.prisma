@@ -1,0 +1,290 @@
+// platform/approval — Workflows, routing, committees, delegation, decisions.
+//
+// The most reusable thing in Release 1. Leave uses it first; lifecycle,
+// recruitment and performance will use the same engine unchanged, which is why
+// nothing here knows what a leave application is. A request carries an
+// `entity_type` and an `entity_id` and a bag of context, and the engine routes
+// on the *applicant's designation*, not on what they are asking for.
+//
+// Every affiliation, designation and org unit id is a cross-module reference:
+// plain UUID, no relation, no foreign key.
+
+enum ApprovalWorkflowStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+/// How a step decides who must act.
+enum ApproverResolution {
+  /// Leave Policy §3.3: follow designation.approving_authority_designation_id.
+  /// The primary mechanism, and the one the ASM-13 fallback backs up.
+  DESIGNATION_AUTHORITY
+  /// A named designation, whoever holds it.
+  SPECIFIC_DESIGNATION
+  /// Whoever heads the applicant's org unit on the request date.
+  ORG_UNIT_HEAD
+  /// Anyone holding a named role.
+  ROLE
+  /// Every active member; completes on the quorum rule.
+  COMMITTEE
+  /// The applicant's reports_to on their assignment.
+  REPORTING_MANAGER
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RETURNED
+  WITHDRAWN
+  CANCELLED
+}
+
+enum ApprovalActionType {
+  APPROVE
+  REJECT
+  RETURN
+  ABSTAIN
+}
+
+enum OnRejectBehaviour {
+  /// The request is rejected outright.
+  TERMINATE
+  /// The request goes back to an earlier step for correction.
+  RETURN_TO_STEP
+}
+
+enum QuorumType {
+  ANY
+  MAJORITY
+  ALL
+  CHAIR_ONLY
+}
+
+enum CommitteeRole {
+  CHAIR
+  MEMBER
+  SECRETARY
+}
+
+model ApprovalWorkflow {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code String
+  name String
+  /// Which module owns the thing being approved, e.g. `leave`.
+  module     String
+  /// e.g. `leave_application`. The engine never interprets it.
+  entityType String @map("entity_type")
+
+  /// Workflows are versioned rather than edited, so a request in flight keeps
+  /// the route it was submitted under even if HR changes the rules today.
+  version Int                    @default(1)
+  status  ApprovalWorkflowStatus @default(DRAFT)
+
+  steps    ApprovalWorkflowStep[]
+  requests ApprovalRequest[]
+  delegations ApprovalDelegation[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([code, version])
+  @@index([module, entityType, status])
+  @@map("approval_workflow")
+}
+
+model ApprovalWorkflowStep {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  workflowId String           @map("workflow_id") @db.Uuid
+  workflow   ApprovalWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  sequence Int
+  name     String
+
+  approverResolution ApproverResolution @map("approver_resolution")
+  /// A designation id, role id or committee id, depending on the resolution.
+  approverReferenceId String?           @map("approver_reference_id") @db.Uuid
+
+  /// Parallel steps at the same sequence all act before the request advances.
+  isParallel Boolean @default(false) @map("is_parallel")
+
+  /// `{ field, op, value }` evaluated against the request context. A step whose
+  /// condition is false is skipped — this is how ASM-15's two sabbatical routes
+  /// live in one workflow rather than two.
+  conditionExpression Json? @map("condition_expression")
+
+  allowsDelegation Boolean @default(true) @map("allows_delegation")
+  /// Hours before the approval is chased. Null means no service level.
+  slaHours         Int?    @map("sla_hours")
+
+  onReject OnRejectBehaviour @default(TERMINATE) @map("on_reject")
+  /// Which sequence a RETURN_TO_STEP rejection goes back to.
+  returnToSequence Int? @map("return_to_sequence")
+
+  actions ApprovalAction[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([workflowId, sequence, name])
+  @@index([workflowId, sequence])
+  @@map("approval_workflow_step")
+}
+
+model Committee {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  code       String     @unique
+  name       String
+  quorumType QuorumType @default(MAJORITY) @map("quorum_type")
+
+  status MasterStatus @default(ACTIVE)
+
+  members CommitteeMember[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@map("committee")
+}
+
+model CommitteeMember {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  committeeId String    @map("committee_id") @db.Uuid
+  committee   Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+
+  /// platform/affiliation. No relation: cross-module reference.
+  affiliationId   String        @map("affiliation_id") @db.Uuid
+  roleInCommittee CommitteeRole @default(MEMBER) @map("role_in_committee")
+
+  validFrom DateTime  @map("valid_from") @db.Date
+  validTo   DateTime? @map("valid_to") @db.Date
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([committeeId, validFrom])
+  @@index([affiliationId])
+  @@map("committee_member")
+}
+
+model ApprovalRequest {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  workflowId String           @map("workflow_id") @db.Uuid
+  workflow   ApprovalWorkflow @relation(fields: [workflowId], references: [id], onDelete: Restrict)
+
+  entityType String @map("entity_type")
+  entityId   String @map("entity_id") @db.Uuid
+
+  /// platform/affiliation. No relation: cross-module reference.
+  requestedByAffiliationId String @map("requested_by_affiliation_id") @db.Uuid
+
+  status               ApprovalRequestStatus @default(PENDING)
+  currentStepSequence  Int                   @default(1) @map("current_step_sequence")
+
+  /// Whatever the requesting module wants the conditions to see, e.g.
+  /// `{ externalAssignment: true }` for a sabbatical (ASM-15).
+  context Json?
+
+  /**
+   * Set when routing could not resolve an approver and the request was sent to
+   * HR instead. Visible rather than silently stuck — a request nobody can see
+   * is worse than one in the wrong queue.
+   */
+  routingFallback Boolean @default(false) @map("routing_fallback")
+  routingNote     String? @map("routing_note")
+
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  actions ApprovalAction[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([entityType, entityId])
+  @@index([status, currentStepSequence])
+  @@index([requestedByAffiliationId])
+  @@map("approval_request")
+}
+
+/**
+ * One row per approver per step, created pending and updated when they act.
+ *
+ * Created up front rather than on action so that "who is this waiting on" is a
+ * query rather than a recomputation — and so a committee's quorum can be
+ * counted without re-resolving its membership.
+ */
+model ApprovalAction {
+  id                String               @id @default(uuid(7)) @db.Uuid
+  approvalRequestId String               @map("approval_request_id") @db.Uuid
+  approvalRequest   ApprovalRequest      @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
+  stepId            String               @map("step_id") @db.Uuid
+  step              ApprovalWorkflowStep @relation(fields: [stepId], references: [id], onDelete: Restrict)
+
+  /// Who is expected to act, or who did. Cross-module reference.
+  actorAffiliationId String @map("actor_affiliation_id") @db.Uuid
+  /// Set when a delegate acted: the trail then shows both names (ASM-14).
+  actingForAffiliationId String? @map("acting_for_affiliation_id") @db.Uuid
+
+  /// Null while the action is still pending.
+  action   ApprovalActionType?
+  comments String?
+  actedAt  DateTime?           @map("acted_at") @db.Timestamptz(6)
+
+  /// The sequence this action belongs to, denormalised so the pending queue
+  /// does not have to join the step table on every read.
+  sequence Int
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([actorAffiliationId, action])
+  @@index([approvalRequestId, sequence])
+  @@map("approval_action")
+}
+
+/// A nominated stand-in for a date range (ASM-14).
+model ApprovalDelegation {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// Both are platform/affiliation. No relations: cross-module references.
+  fromAffiliationId String @map("from_affiliation_id") @db.Uuid
+  toAffiliationId   String @map("to_affiliation_id") @db.Uuid
+
+  /// Null delegates every workflow.
+  workflowId String?           @map("workflow_id") @db.Uuid
+  workflow   ApprovalWorkflow? @relation(fields: [workflowId], references: [id], onDelete: Restrict)
+
+  validFrom DateTime  @map("valid_from") @db.Date
+  validTo   DateTime? @map("valid_to") @db.Date
+  reason    String?
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([fromAffiliationId, validFrom])
+  @@map("approval_delegation")
+}

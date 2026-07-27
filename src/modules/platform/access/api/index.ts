@@ -17,6 +17,7 @@ export {
   createUserAccount,
   getEffectiveGrants,
   getPermissions,
+  getPersonIdsWithRole,
   getRoles,
   getUserAccountForPerson,
   getUserAccounts,

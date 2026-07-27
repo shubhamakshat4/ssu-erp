@@ -112,3 +112,24 @@ export async function updateUserAccount(id: string, data: Prisma.UserAccountUnch
 export async function countUserAccounts(tx?: Tx) {
   return handle(tx).userAccount.count({ where: { deletedAt: null } });
 }
+
+/**
+ * People holding a role right now, by role code. One query.
+ *
+ * Exists because the approval router needs "who are the HR managers" on every
+ * routing decision, and assembling it from the user-account list was a query
+ * per account.
+ */
+export async function findPersonIdsWithRole(roleCode: string, asOf: Date, tx?: Tx): Promise<string[]> {
+  const rows = await handle(tx).userRoleAssignment.findMany({
+    where: {
+      deletedAt: null,
+      validFrom: { lte: asOf },
+      OR: [{ validTo: null }, { validTo: { gte: asOf } }],
+      role: { code: roleCode, status: 'ACTIVE', deletedAt: null },
+      userAccount: { status: 'ACTIVE', deletedAt: null },
+    },
+    select: { userAccount: { select: { personId: true } } },
+  });
+  return [...new Set(rows.map((row) => row.userAccount.personId))];
+}

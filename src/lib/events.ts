@@ -26,6 +26,9 @@ export interface DomainEventPayloads {
   'affiliation.employment.confirmed': { readonly affiliationId: string };
   'affiliation.assignment.changed': { readonly affiliationId: string; readonly assignmentId: string };
   'affiliation.employment.ended': { readonly affiliationId: string };
+  'approval.request.approved': { readonly requestId: string };
+  'approval.request.rejected': { readonly requestId: string };
+  'approval.request.returned': { readonly requestId: string };
   'leave.application.approved': { readonly applicationId: string; readonly affiliationId: string };
   'leave.balance.adjusted': { readonly affiliationId: string; readonly leaveTypeId: string };
 }

@@ -9,6 +9,7 @@
 import { PrismaClient } from '@prisma/client';
 
 import { seedAccessControl } from './access';
+import { seedApprovalWorkflows } from './approval';
 import { seedCalendars } from './calendar';
 import { seedNotificationTemplates } from './notifications';
 import { seedNumberingSchemes } from './numbering';
@@ -23,6 +24,7 @@ async function main(): Promise<void> {
   await seedAccessControl(db);
   await seedCalendars(db);
   await seedNotificationTemplates(db);
+  await seedApprovalWorkflows(db);
 
   console.log('');
   console.log('Demo data is implemented in Phase 13 (see docs/RELEASE-1-DEMO-DATA.md).');

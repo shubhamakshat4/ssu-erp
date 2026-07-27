@@ -12,6 +12,7 @@ import {
   findUserByPersonId,
   findUserByUsername,
   insertRoleAssignment,
+  findPersonIdsWithRole,
   loadGrantsFor,
   insertUserAccount,
   listPermissions,
@@ -465,4 +466,15 @@ export async function setRolePermissions(
     );
     return ok(undefined);
   });
+}
+
+/**
+ * People holding a role right now.
+ *
+ * Deliberately unpermissioned and narrow: the approval router calls it on every
+ * routing decision to find the HR managers a stranded request falls back to,
+ * and gating it would make routing depend on the applicant's permissions.
+ */
+export async function getPersonIdsWithRole(roleCode: string, asOf: Date = new Date()): Promise<readonly string[]> {
+  return findPersonIdsWithRole(roleCode, asOf);
 }

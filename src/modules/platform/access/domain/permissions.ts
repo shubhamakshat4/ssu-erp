@@ -50,6 +50,13 @@ export const PERMISSIONS = {
   CALENDAR_READ: 'calendar.calendar.read',
   CALENDAR_MANAGE: 'calendar.calendar.manage',
 
+  // platform/approval
+  APPROVAL_READ: 'approval.request.read',
+  APPROVAL_SUBMIT: 'approval.request.submit',
+  APPROVAL_ACT: 'approval.request.act',
+  APPROVAL_DELEGATE: 'approval.delegation.manage',
+  APPROVAL_MANAGE: 'approval.workflow.manage',
+
   // platform/document
   DOCUMENT_READ: 'document.document.read',
   DOCUMENT_UPLOAD: 'document.document.upload',

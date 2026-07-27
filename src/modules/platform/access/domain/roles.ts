@@ -38,10 +38,17 @@ const EMPLOYEE: PermissionCode[] = [
   P.DESIGNATION_READ,
   P.CALENDAR_READ,
   P.DOCUMENT_READ,
+  P.APPROVAL_READ,
+  P.APPROVAL_SUBMIT,
 ];
 
 /** A line manager: their own team, plus approvals. */
-const MANAGER: PermissionCode[] = [...EMPLOYEE, P.PERSON_IDENTIFIER_READ];
+const MANAGER: PermissionCode[] = [
+  ...EMPLOYEE,
+  P.PERSON_IDENTIFIER_READ,
+  P.APPROVAL_ACT,
+  P.APPROVAL_DELEGATE,
+];
 
 /** Day-to-day HR operations. Sees personal identifiers masked. */
 const HR_EXECUTIVE: PermissionCode[] = [
@@ -73,6 +80,7 @@ const HR_MANAGER: PermissionCode[] = [
   P.DOCUMENT_MANAGE,
   P.NOTIFICATION_READ_ALL,
   P.NOTIFICATION_MANAGE,
+  P.APPROVAL_MANAGE,
   P.NUMBERING_SCHEME_READ,
   P.AUDIT_READ,
 ];

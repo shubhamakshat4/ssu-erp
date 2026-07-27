@@ -43,6 +43,7 @@ delay of a second or two. Run `pnpm db:check` before a demo to wake it.
 | `pnpm verify:phase-3` | Proves the Phase 3 acceptance criteria against the real database |
 | `pnpm verify:phase-4` | Proves the Phase 4 acceptance criteria against the real database |
 | `pnpm verify:phase-5` | Proves the Phase 5 acceptance criteria against the real database |
+| `pnpm verify:phase-6` | Proves the Phase 6 acceptance criteria against the real database |
 | `pnpm db:check` | Probes both Neon endpoints and lists applied migrations |
 | `pnpm db:migrate` | Create and apply a migration |
 | `pnpm db:deploy` | Apply migrations (deployment) |
