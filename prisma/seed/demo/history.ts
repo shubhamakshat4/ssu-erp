@@ -29,7 +29,7 @@ import { describeWorkingDays, getCalendars } from '../../../src/modules/platform
 
 import { unwrap, workingRun } from './helpers';
 import type { DemoPerson } from './people';
-import { addDays, addMonths, calendarDay, iso, type Random } from './random';
+import { addDays, addMonths, calendarDay, iso, withRetry, type Random } from './random';
 
 /** How the population actually takes leave: casual often, sabbatical rarely. */
 const MIX: { code: string; weight: number; maxDays: number }[] = [
@@ -283,20 +283,32 @@ export async function seedLeaveHistory(
     const run = await workingRun(actor, person.affiliationId, addDays(today, random.int(6, 40)), random.int(1, 2), 20);
     if (run === null) continue;
 
-    const submitted = await submitApplication(actor, {
-      affiliationId: person.affiliationId,
-      leaveTypeCode: random.chance(0.7) ? 'CL' : 'EL',
-      fromDate: run.from,
-      toDate: run.to,
-      reason: random.pick([
-        'Family commitment',
-        'Personal work at home',
-        'Attending a wedding',
-        'Medical appointment',
-        'Travelling out of station',
-      ]),
-    });
-    if (!isErr(submitted)) pending += 1;
+    // Retried, then tolerated. Routing an application reaches across three
+    // modules and a dropped connection here is a fact of a remote free-tier
+    // database — losing a thirty-seven-minute seed to one of them, at the last
+    // stage, is not a trade worth making. A pending application that cannot be
+    // raised costs one row off the queue and nothing else.
+    const reasonGiven = random.pick([
+      'Family commitment',
+      'Personal work at home',
+      'Attending a wedding',
+      'Medical appointment',
+      'Travelling out of station',
+    ]);
+    try {
+      const submitted = await withRetry(() =>
+        submitApplication(actor, {
+          affiliationId: person.affiliationId,
+          leaveTypeCode: random.chance(0.7) ? 'CL' : 'EL',
+          fromDate: run.from,
+          toDate: run.to,
+          reason: reasonGiven,
+        }),
+      );
+      if (!isErr(submitted)) pending += 1;
+    } catch {
+      // Counted by its absence from the queue, which the console reports.
+    }
   }
 
   // Every balance recomputed from the ledger, including the batched history.
