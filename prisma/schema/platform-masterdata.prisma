@@ -36,3 +36,59 @@ model NumberingScheme {
 
   @@map("numbering_scheme")
 }
+
+// ---------------------------------------------------------------------------
+// Phase 11 — job runs.
+//
+// Jobs belong to the modules whose data they touch: crediting leave is
+// business/leave's, chasing an expiring contract is platform/document's. What
+// they share is the *record* of having run, and that record has to live
+// somewhere neutral or every module would grow its own half of it.
+//
+// masterdata is where the university's administrative infrastructure already
+// lives — numbering schemes, reference codes, bulk import — so this is the
+// closest existing home. A separate "jobs" module would mean amending the
+// module list in CLAUDE.md §2.2, which is a bigger change than this earns.
+// ---------------------------------------------------------------------------
+
+enum JobRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  /// Finished, but something inside it did not. The counts say what.
+  PARTIAL
+}
+
+model JobRun {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  jobCode String @map("job_code") @db.VarChar(64)
+
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  status JobRunStatus @default(RUNNING)
+
+  recordsProcessed Int @default(0) @map("records_processed")
+  recordsFailed    Int @default(0) @map("records_failed")
+  /// Rows a re-run correctly left alone. The proof that the job is idempotent.
+  recordsSkipped   Int @default(0) @map("records_skipped")
+
+  /// What the job was asked to do — a year, a month, a cut-off date.
+  parameters Json?
+
+  /// A line per notable thing that happened, and every failure with its reason.
+  /// The whole point of a run log is that somebody can answer "what did the
+  /// year-end job actually do to my balance" without re-running it.
+  log Json?
+
+  /// The user account that pressed the button. Null for a scheduled run.
+  triggeredBy String? @map("triggered_by") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([jobCode, startedAt])
+  @@index([status])
+  @@map("job_run")
+}

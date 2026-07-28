@@ -10,6 +10,17 @@
  * Phase 7 adds reference codes and bulk import.
  */
 export {
+  JOB_RUN_STATUSES,
+  JobRunRecorder,
+  getJobRun,
+  getJobRuns,
+  runJob,
+  type JobLogEntry,
+  type JobRunStatus,
+  type JobRunView,
+} from '@/modules/platform/masterdata/application/job-run.service';
+
+export {
   allocateNumber,
   getNumberingSchemes,
 } from '@/modules/platform/masterdata/application/allocate-number';

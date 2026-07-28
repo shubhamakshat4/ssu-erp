@@ -13,6 +13,11 @@
  * Publishes `approval.request.approved`, `.rejected` and `.returned`.
  */
 export {
+  runApprovalSlaCheck,
+  type ApprovalJobOutcome,
+} from '@/modules/platform/approval/application/approval-jobs.service';
+
+export {
   act,
   addCommitteeMember,
   createCommittee,

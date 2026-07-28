@@ -27,6 +27,17 @@ export {
 } from '@/modules/business/leave/application/leave-config.service';
 
 export {
+  reconcileBalances,
+  runAnnualCredit,
+  runCompOffExpiry,
+  runMonthlyAccrual,
+  runYearEndProcessing,
+  type BalanceDiscrepancy,
+  type JobOutcome,
+  type ReconciliationResult,
+} from '@/modules/business/leave/application/leave-jobs.service';
+
+export {
   registerLeaveSubscriptions,
   resetLeaveSubscriptions,
 } from '@/modules/business/leave/application/leave-subscriptions';

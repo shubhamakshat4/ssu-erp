@@ -16,7 +16,7 @@ const PHASES = [
   { id: 14, name: 'Demo readiness', group: 'Demo' },
 ] as const;
 
-const COMPLETED_THROUGH = 6;
+const COMPLETED_THROUGH = 11;
 
 export default function Home() {
   return (

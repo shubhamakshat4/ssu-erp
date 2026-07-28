@@ -6,6 +6,11 @@
  * never remove, rename or repurpose one.
  */
 export {
+  runDocumentExpiryCheck,
+  type DocumentJobOutcome,
+} from '@/modules/platform/document/application/document-jobs.service';
+
+export {
   downloadDocument,
   getDocuments,
   getExpiringDocuments,

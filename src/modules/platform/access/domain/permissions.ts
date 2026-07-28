@@ -69,6 +69,8 @@ export const PERMISSIONS = {
   // platform/masterdata
   NUMBERING_SCHEME_READ: 'masterdata.numbering.read',
   NUMBERING_SCHEME_MANAGE: 'masterdata.numbering.manage',
+  JOB_READ: 'masterdata.job.read',
+  JOB_RUN: 'masterdata.job.run',
 
   // platform/audit
   // Owned by platform/audit, so the two cannot drift apart.

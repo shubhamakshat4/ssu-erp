@@ -12,6 +12,11 @@
  * call each other (rule 5). Phase 11 subscribes.
  */
 export {
+  runProbationCheck,
+  type EmployeeJobOutcome,
+} from '@/modules/business/employee/application/employee-jobs.service';
+
+export {
   commitEmployeeImport,
   createEmployee,
   getCorrectionRequests,
