@@ -46,3 +46,6 @@ skills-lock.json
 
 # per-developer agent settings
 .claude/settings.local.json
+
+# Seeder run logs
+seed-run.log
