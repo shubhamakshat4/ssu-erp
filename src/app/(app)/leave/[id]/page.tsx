@@ -178,11 +178,20 @@ export default async function LeaveApplicationPage({ params }: { params: Promise
           )}
 
           <p className="text-muted-foreground text-sm">
-            Approve, reject or return this from{' '}
-            <Link href="/inbox" className="underline underline-offset-4">
-              your approvals inbox
-            </Link>
-            , where the decision is recorded against the workflow step.
+            {application.approvalRequestId === null ? (
+              <>This application has no approval request against it.</>
+            ) : (
+              <>
+                Approve, reject or return this from{' '}
+                <Link
+                  href={`/approvals/${application.approvalRequestId}`}
+                  className="underline underline-offset-4"
+                >
+                  its approval request
+                </Link>
+                , where the decision is recorded against the workflow step.
+              </>
+            )}
           </p>
         </>
       )}

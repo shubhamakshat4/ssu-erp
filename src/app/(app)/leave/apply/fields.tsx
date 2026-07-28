@@ -23,6 +23,12 @@ export interface Colleague {
   readonly name: string;
 }
 
+/** A document already on file, offered to the applicant by name. */
+export interface LibraryDocument {
+  readonly id: string;
+  readonly label: string;
+}
+
 const CONTROL = 'border-input bg-background h-9 w-full rounded-md border px-3 text-sm';
 const AREA = 'border-input bg-background w-full rounded-md border px-3 py-2 text-sm';
 
@@ -181,19 +187,54 @@ export function RelieverFields({ colleagues }: { colleagues: readonly Colleague[
   );
 }
 
-export function DocumentField({ type }: { type: EligibleType }) {
+/**
+ * Picks a document already on file, rather than asking for its id.
+ *
+ * The applicant uploads on the documents screen and chooses here. Typing a UUID
+ * was never a real answer: nobody knows one, and an applicant who cannot attach
+ * a medical certificate cannot file the sick leave that requires it.
+ */
+export function DocumentPicker({
+  name,
+  label,
+  hint,
+  documents,
+}: {
+  name: 'documentId' | 'bondDocumentId';
+  label: string;
+  hint: string;
+  documents: readonly LibraryDocument[];
+}) {
+  return (
+    <Labelled
+      label={label}
+      hint={documents.length === 0 ? 'Nothing on file yet — upload it on the documents screen first.' : hint}
+    >
+      <select name={name} defaultValue="" className={CONTROL} disabled={documents.length === 0}>
+        <option value="">None</option>
+        {documents.map((document) => (
+          <option key={document.id} value={document.id}>
+            {document.label}
+          </option>
+        ))}
+      </select>
+    </Labelled>
+  );
+}
+
+export function DocumentField({
+  type,
+  documents,
+}: {
+  type: EligibleType;
+  documents: readonly LibraryDocument[];
+}) {
   const hint = type.requiresDocument
     ? 'Required for this type.'
     : `Required beyond ${String(type.documentRequiredAfterDays ?? 0)} days.`;
 
   return (
-    <Labelled label="Supporting document" hint={hint}>
-      <input
-        name="documentId"
-        placeholder="Document id from the document library"
-        className="border-input bg-background h-9 w-full rounded-md border px-3 font-mono text-xs"
-      />
-    </Labelled>
+    <DocumentPicker name="documentId" label="Supporting document" hint={hint} documents={documents} />
   );
 }
 

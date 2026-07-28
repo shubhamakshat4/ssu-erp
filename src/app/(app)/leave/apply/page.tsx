@@ -9,11 +9,12 @@ import {
   resolveStatusAsOf,
   searchAffiliations,
 } from '@/modules/platform/affiliation/api';
+import { getDocuments } from '@/modules/platform/document/api';
 import { getPerson, getPersonSummaries } from '@/modules/platform/identity/api';
 
 import { ErrorPanel } from '../../error-panel';
 
-import { ApplyForm, type Colleague, type EligibleType } from './apply-form';
+import { ApplyForm, type Colleague, type EligibleType, type LibraryDocument } from './apply-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,6 +88,16 @@ export default async function ApplyPage() {
       requiresJustification: eligibleCodes.get(type.code)?.requiresJustification ?? false,
     }));
 
+  // What the applicant already has on file, so a certificate or a bond is
+  // chosen by name rather than by an id nobody could be expected to know.
+  const onFile = await getDocuments(actor.data, 'person', actor.data.personId);
+  const documents: LibraryDocument[] = isErr(onFile)
+    ? []
+    : onFile.data.map((document) => ({
+        id: document.id,
+        label: `${document.fileName} — ${document.category.toLowerCase().replace(/_/g, ' ')}`,
+      }));
+
   let colleagues: Colleague[] = [];
   const orgUnitId = isErr(assignment) ? null : (assignment.data?.orgUnitId ?? null);
   if (orgUnitId !== null) {
@@ -130,6 +141,7 @@ export default async function ApplyPage() {
           affiliationId={affiliation.id}
           types={types}
           colleagues={colleagues}
+          documents={documents}
           today={today.toISOString().slice(0, 10)}
         />
       )}

@@ -10,6 +10,7 @@ import {
   AREA,
   CONTROL,
   DocumentField,
+  DocumentPicker,
   EmergencyFields,
   HalfDayToggle,
   Labelled,
@@ -18,10 +19,11 @@ import {
   TypeAndDates,
   type Colleague,
   type EligibleType,
+  type LibraryDocument,
 } from './fields';
 import { Panel } from './panel';
 
-export type { Colleague, EligibleType };
+export type { Colleague, EligibleType, LibraryDocument };
 
 function Outcome({ state }: { state: FormState }) {
   if (state.status === 'error') {
@@ -78,11 +80,13 @@ export function ApplyForm({
   affiliationId,
   types,
   colleagues,
+  documents,
   today,
 }: {
   affiliationId: string;
   types: readonly EligibleType[];
   colleagues: readonly Colleague[];
+  documents: readonly LibraryDocument[];
   today: string;
 }) {
   const [code, setCode] = useState(types[0]?.code ?? '');
@@ -152,16 +156,15 @@ export function ApplyForm({
           <h2 className="text-lg font-semibold tracking-tight">What this type asks for</h2>
 
           {type?.requiresReliever === true && <RelieverFields colleagues={colleagues} />}
-          {wantsDocument && type !== undefined && <DocumentField type={type} />}
+          {wantsDocument && type !== undefined && <DocumentField type={type} documents={documents} />}
 
           {wantsBond && (
-            <Labelled label="Bond document">
-              <input
-                name="bondDocumentId"
-                placeholder="Bond document id"
-                className="border-input bg-background h-9 w-full rounded-md border px-3 font-mono text-xs"
-              />
-            </Labelled>
+            <DocumentPicker
+              name="bondDocumentId"
+              label="Bond document"
+              hint="The service obligation this leave is granted against."
+              documents={documents}
+            />
           )}
 
           {wantsJustification && (

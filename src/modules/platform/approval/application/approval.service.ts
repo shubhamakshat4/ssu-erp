@@ -820,34 +820,38 @@ export async function getPendingFor(
   return ok(views);
 }
 
+type WorkflowWithSteps = Awaited<ReturnType<typeof listWorkflows>>[number];
+
+function toWorkflowView(workflow: WorkflowWithSteps): ApprovalWorkflowView {
+  return {
+    id: workflow.id,
+    code: workflow.code,
+    name: workflow.name,
+    module: workflow.module,
+    entityType: workflow.entityType,
+    version: workflow.version,
+    status: workflow.status,
+    steps: workflow.steps.map((step) => ({
+      id: step.id,
+      sequence: step.sequence,
+      name: step.name,
+      approverResolution: step.approverResolution,
+      approverReferenceId: step.approverReferenceId,
+      isParallel: step.isParallel,
+      allowsDelegation: step.allowsDelegation,
+      slaHours: step.slaHours,
+      onReject: step.onReject,
+      returnToSequence: step.returnToSequence,
+      conditionExpression: step.conditionExpression,
+    })),
+  };
+}
+
 export async function getWorkflows(actor: Actor): Promise<Result<readonly ApprovalWorkflowView[]>> {
   const allowed = requirePermission(actor, PERMISSIONS.APPROVAL_READ);
   if (isErr(allowed)) return allowed;
 
-  return ok(
-    (await listWorkflows()).map((workflow) => ({
-      id: workflow.id,
-      code: workflow.code,
-      name: workflow.name,
-      module: workflow.module,
-      entityType: workflow.entityType,
-      version: workflow.version,
-      status: workflow.status,
-      steps: workflow.steps.map((step) => ({
-        id: step.id,
-        sequence: step.sequence,
-        name: step.name,
-        approverResolution: step.approverResolution,
-        approverReferenceId: step.approverReferenceId,
-        isParallel: step.isParallel,
-        allowsDelegation: step.allowsDelegation,
-        slaHours: step.slaHours,
-        onReject: step.onReject,
-        returnToSequence: step.returnToSequence,
-        conditionExpression: step.conditionExpression,
-      })),
-    })),
-  );
+  return ok((await listWorkflows()).map(toWorkflowView));
 }
 
 export async function getCommittees(actor: Actor) {
@@ -984,11 +988,14 @@ export async function createWorkflow(
       tx,
     );
 
-    const reloaded = await getWorkflows(actor);
-    const view = isErr(reloaded) ? undefined : reloaded.data.find((row) => row.id === workflow.id);
+    // Read back inside the transaction. Reading through the ordinary client
+    // here cannot see rows this transaction has not committed yet, so the
+    // lookup found nothing and every save failed with an internal error — the
+    // workflow designer could not save at all until this was passed `tx`.
+    const view = (await listWorkflows(tx)).find((row) => row.id === workflow.id);
     return view === undefined
       ? err(ERROR_CODES.INTERNAL_ERROR, 'The workflow could not be read back.')
-      : ok(view);
+      : ok(toWorkflowView(view));
   });
 }
 

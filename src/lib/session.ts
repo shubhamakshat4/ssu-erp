@@ -22,6 +22,7 @@ import {
   type PermissionCode,
   type RoleGrant,
 } from '@/modules/platform/access/api';
+import { getActiveAffiliationsForPerson } from '@/modules/platform/affiliation/api';
 import { getDescendantUnitIds } from '@/modules/platform/organisation/api';
 
 export const BOOTSTRAP_ACTOR_NAME = 'System (pre-authentication bootstrap)';
@@ -152,4 +153,26 @@ export const getCurrentActor = cache(async (): Promise<Result<Actor>> => {
       ...(await requestMetadata()),
     }),
   );
+});
+
+/**
+ * The signed-in person's own affiliation.
+ *
+ * An Actor is assembled from a user account, which belongs to a *person* — but
+ * leave is applied for, and approvals are addressed to, an *affiliation*. Every
+ * screen that says "mine" has to make that crossing, and it must make it the
+ * same way business/leave does internally, or an approver would act as one
+ * affiliation while their queue was drawn for another.
+ *
+ * A person with two concurrent affiliations is answered with the first, which
+ * is what leave already assumes. Choosing between them is a Release 2 question
+ * and wants a real answer rather than a different guess in each screen.
+ */
+export const getOwnAffiliationId = cache(async (): Promise<string | null> => {
+  const actor = await getCurrentActor();
+  if (isErr(actor) || actor.data.personId === null) return null;
+
+  const result = await getActiveAffiliationsForPerson(actor.data, actor.data.personId);
+  if (isErr(result)) return null;
+  return result.data[0]?.id ?? null;
 });

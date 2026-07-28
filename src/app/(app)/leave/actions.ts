@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { FormState } from '@/components/action-form';
 import { calendarDateSchema, uuidSchema } from '@/lib/contracts';
 import { ERROR_CODES, isErr } from '@/lib/result';
-import { getCurrentActor } from '@/lib/session';
+import { getCurrentActor, getOwnAffiliationId as ownAffiliationId } from '@/lib/session';
 import {
   adjustBalance,
   cancelApplication,
@@ -15,7 +15,6 @@ import {
   submitApplication,
   type LeaveApplicationPreview,
 } from '@/modules/business/leave/api';
-import { getActiveAffiliationsForPerson } from '@/modules/platform/affiliation/api';
 
 const optionalText = (max = 500) =>
   z
@@ -196,14 +195,16 @@ export async function adjustBalanceAction(_state: FormState, formData: FormData)
   };
 }
 
-/** The signed-in person's own affiliation, for the screens that assume it. */
+/**
+ * The signed-in person's own affiliation, for the screens that assume it.
+ *
+ * Kept as an export here because the leave screens already call it; the
+ * resolution itself moved to `src/lib/session.ts` when the approvals screens
+ * needed the same answer, and two implementations of "which affiliation am I"
+ * is one too many.
+ */
 export async function getOwnAffiliationId(): Promise<string | null> {
-  const actor = await getCurrentActor();
-  if (isErr(actor) || actor.data.personId === null) return null;
-
-  const result = await getActiveAffiliationsForPerson(actor.data, actor.data.personId);
-  if (isErr(result)) return null;
-  return result.data[0]?.id ?? null;
+  return ownAffiliationId();
 }
 
 function invalid(message: string): FormState {

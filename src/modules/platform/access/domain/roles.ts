@@ -170,7 +170,11 @@ export const ROLE_DEFINITIONS: {
     code: 'COMMITTEE_MEMBER',
     name: 'Committee Member',
     description: 'Sits on the High Power Committee or the Core Committee for approvals.',
-    permissions: EMPLOYEE,
+    // A committee step puts one pending action in front of every member, so a
+    // member must be able to act on it — and to read the sabbatical they are
+    // being asked to decide. Held without APPROVAL_ACT the role could sit on a
+    // committee and never vote, which no quorum rule can recover from.
+    permissions: [...EMPLOYEE, P.APPROVAL_ACT, P.LEAVE_READ_ALL],
   },
   {
     code: 'FINANCE',
