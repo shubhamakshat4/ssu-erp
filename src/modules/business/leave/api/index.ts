@@ -27,7 +27,27 @@ export {
 } from '@/modules/business/leave/application/leave-config.service';
 
 export {
+  resetDemoActivity,
+  type DemoResetOutcome,
+} from '@/modules/business/leave/application/demo-reset.service';
+
+export {
+  getBalanceReport,
+  getHeadcountBreakdown,
+  getLeaveRegister,
+  getLeaveTrend,
+  getTeamSnapshot,
+  type BalanceReportRow,
+  type RegisterRow,
+  type ReportFilters,
+  type ReportSubject,
+  type TeamSnapshot,
+  type TrendPoint,
+} from '@/modules/business/leave/application/leave-report.service';
+
+export {
   reconcileBalances,
+  rebuildBalances,
   runAnnualCredit,
   runCompOffExpiry,
   runMonthlyAccrual,

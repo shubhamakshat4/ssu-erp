@@ -34,9 +34,9 @@ import {
   findLedgerEntries,
   summariseLedger,
 } from '@/modules/business/leave/infrastructure/leave-ledger.repository';
-import { type Actor } from '@/modules/platform/access/api';
+import { PERMISSIONS, requirePermission, type Actor } from '@/modules/platform/access/api';
 import { searchAffiliations } from '@/modules/platform/affiliation/api';
-import { describeWorkingDays } from '@/modules/platform/calendar/api';
+import { describeWorkingDays, resolveCalendar } from '@/modules/platform/calendar/api';
 import type { JobRunRecorder} from '@/modules/platform/masterdata/api';
 import { runJob, type JobRunView } from '@/modules/platform/masterdata/api';
 
@@ -229,6 +229,23 @@ export async function runMonthlyAccrual(
       `${monthName(month)} ${String(year)}, ${String(employees.length)} active employments, ${String(accruing.length)} accruing types.`,
     );
 
+    /**
+     * The month's working days, remembered per calendar rather than per person.
+     *
+     * A hundred and eighty people in one university share a handful of
+     * calendars, and every one of them was being asked the same question: how
+     * many working days were there in March? Resolving that is three or four
+     * round trips, so the job spent most of its life re-deriving an answer it
+     * already had — measured at a hundred and eighty seconds a month against a
+     * remote database.
+     *
+     * Keyed by the *resolved* calendar and the exact period, so a department
+     * with its own holidays still gets its own answer, and a mid-month joiner
+     * whose period differs still gets theirs. This caches the calendar
+     * service's answer; it does not compute one (guardrail 6).
+     */
+    const workingDaysByPeriod = new Map<string, number>();
+
     for (const employee of employees) {
       // Somebody who joined mid-month accrues from the working days they were
       // actually here for, not the whole month's.
@@ -238,14 +255,22 @@ export async function runMonthlyAccrual(
         continue;
       }
 
-      const breakdown = await describeWorkingDays(actor, employee.id, start, to);
-      if (isErr(breakdown)) {
-        recorder.fail(`could not resolve working days: ${breakdown.error.message}`, employee.id);
-        continue;
+      const calendar = await resolveCalendar(actor, employee.id, start);
+      const key = `${isErr(calendar) ? `unresolved:${employee.id}` : calendar.data.id}|${start.toISOString()}`;
+
+      let workingDays = workingDaysByPeriod.get(key);
+      if (workingDays === undefined) {
+        const breakdown = await describeWorkingDays(actor, employee.id, start, to);
+        if (isErr(breakdown)) {
+          recorder.fail(`could not resolve working days: ${breakdown.error.message}`, employee.id);
+          continue;
+        }
+        workingDays = breakdown.data.workingDays;
+        workingDaysByPeriod.set(key, workingDays);
       }
 
       for (const type of accruing) {
-        await accrueOne(actor, recorder, employee, type, year, month, breakdown.data.workingDays, reference);
+        await accrueOne(actor, recorder, employee, type, year, month, workingDays, reference);
       }
     }
   });
@@ -596,6 +621,43 @@ export async function reconcileBalances(actor: Actor, year: number): Promise<Res
   }
 
   return ok({ year, checked, discrepancies });
+}
+
+/**
+ * Rebuilds the materialised balances for a year from the ledger.
+ *
+ * `reconcileBalances` answers whether the two agree; this is what puts them
+ * back in agreement. The distinction is deliberate — a check that silently
+ * repairs is a check that can never fail, and the reconciliation's value is
+ * that it *can*.
+ *
+ * Needed whenever ledger rows arrive by a route that did not maintain the
+ * balance alongside them: the demo seeder writes eighteen months of history in
+ * batches, and a migration or a corrected import would do the same. Every
+ * figure is recomputed in full from the ledger rather than adjusted, so a
+ * rebuild is idempotent and cannot drift.
+ */
+export async function rebuildBalances(
+  actor: Actor,
+  year: number,
+  affiliationIds?: readonly string[],
+): Promise<Result<{ readonly rebuilt: number }>> {
+  const allowed = requirePermission(actor, PERMISSIONS.LEAVE_BALANCE_ADJUST);
+  if (isErr(allowed)) return allowed;
+
+  const targets =
+    affiliationIds === undefined ? (await employeesFor(actor)).map((row) => row.id) : affiliationIds;
+
+  // One transaction per employee, as with every other job here: a failure
+  // costs one person's balances rather than the whole run.
+  for (const affiliationId of targets) {
+    await withTransaction(async (tx) => {
+      await refreshBalance(actor, affiliationId, year, tx);
+      return ok(undefined);
+    });
+  }
+
+  return ok({ rebuilt: targets.length });
 }
 
 async function storedBalances(affiliationId: string, year: number, tx?: Tx): Promise<Map<string, number>> {

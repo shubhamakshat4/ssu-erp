@@ -6,6 +6,7 @@ import type { FormState } from '@/components/action-form';
 import { findJob } from '@/lib/jobs';
 import { ERROR_CODES, isErr } from '@/lib/result';
 import { getCurrentActor } from '@/lib/session';
+import { resetDemoActivity } from '@/modules/business/leave/api';
 
 /**
  * Runs one job from the admin screen.
@@ -59,5 +60,41 @@ export async function runJobAction(_state: FormState, formData: FormData): Promi
       run.status === 'PARTIAL'
         ? `${job.name} finished with failures — ${counts}. The run log names each one.`
         : `${job.name} finished — ${counts}.`,
+  };
+}
+
+/**
+ * Puts the demo back the way the seeder left it.
+ *
+ * The confirmation phrase is not ceremony: this deletes, and the person
+ * clicking it is usually mid-demonstration with an audience watching. Typing
+ * the words is the difference between a decision and a misclick.
+ */
+export async function resetDemoAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const actor = await getCurrentActor();
+  if (isErr(actor)) return { status: 'error', error: actor.error };
+
+  const typed = String(formData.get('confirm') ?? '').trim().toUpperCase();
+  if (typed !== 'RESET THE DEMO') {
+    return {
+      status: 'error',
+      error: {
+        code: ERROR_CODES.VALIDATION_FAILED,
+        message: 'Type RESET THE DEMO to confirm. Nothing has been changed.',
+      },
+    };
+  }
+
+  const result = await resetDemoActivity(actor.data);
+  if (isErr(result)) return { status: 'error', error: result.error };
+
+  revalidatePath('/jobs');
+  revalidatePath('/leave');
+  revalidatePath('/approvals');
+  revalidatePath('/dashboard');
+
+  return {
+    status: 'success',
+    message: `Reset. ${String(result.data.applicationsRemoved)} applications and ${String(result.data.ledgerEntriesRemoved)} ledger entries created since the seed were removed, and ${String(result.data.balancesRebuilt)} balances rebuilt from what remains. The seeded demo is untouched.`,
   };
 }

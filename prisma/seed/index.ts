@@ -2,16 +2,24 @@
  * Seeder entry point.
  *
  * Configuration seeds — the rows the system cannot function without — run
- * first and are safe to re-run. Demo data arrives in Phase 13 and must be
- * seeded *through the service layer* so validation, audit entries and domain
- * events fire exactly as they will in real use.
+ * first and are safe to re-run. The demo data follows, seeded through the
+ * service layer so validation, audit entries and domain events fire exactly as
+ * they will in real use, and skipped entirely if it is already there.
+ *
+ * The demo data needs the event subscriptions registered: approving a seeded
+ * leave application is a decision in platform/approval that business/leave only
+ * hears about through the bus. Without `bootstrapSubscriptions` the seeded
+ * approvals would leave every application pending and no ledger row anywhere.
  */
 import { wakeDatabase } from '../../scripts/wake-db';
+import { bootstrapSubscriptions } from '../../src/lib/bootstrap';
 import { db } from '../../src/lib/db';
+import { systemActor } from '../../src/lib/session';
 
 import { seedAccessControl } from './access';
 import { seedApprovalWorkflows } from './approval';
 import { seedCalendars } from './calendar';
+import { reportDemoData, seedDemoData } from './demo';
 import { seedLeaveConfiguration } from './leave';
 import { seedNotificationTemplates } from './notifications';
 import { seedNumberingSchemes } from './numbering';
@@ -28,6 +36,8 @@ import { seedOrganisation } from './organisation';
 async function main(): Promise<void> {
   console.log('Seeding configuration…');
   await wakeDatabase();
+  bootstrapSubscriptions();
+
   await seedNumberingSchemes(db);
   await seedOrganisation(db);
   await seedAccessControl(db);
@@ -37,7 +47,10 @@ async function main(): Promise<void> {
   await seedLeaveConfiguration(db);
 
   console.log('');
-  console.log('Demo data is implemented in Phase 13 (see docs/RELEASE-1-DEMO-DATA.md).');
+  console.log('Seeding demo data…');
+  const actor = systemActor({ displayName: 'Demo data seeder' });
+  const result = await seedDemoData(db, actor);
+  reportDemoData(result);
 }
 
 main()

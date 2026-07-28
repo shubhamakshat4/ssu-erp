@@ -175,6 +175,26 @@ export async function findPendingFor(affiliationId: string, tx?: Tx) {
   });
 }
 
+/**
+ * Every pending action, whoever it is addressed to.
+ *
+ * The queue-by-approver read, for the pending approvals report. Distinct from
+ * `findOverdueActions`, which answers a narrower question for the reminder job:
+ * this one includes requests still comfortably inside their service level,
+ * because a report about ageing has to show what is not yet late.
+ */
+export async function findAllPending(tx?: Tx) {
+  return handle(tx).approvalAction.findMany({
+    where: {
+      action: null,
+      deletedAt: null,
+      approvalRequest: { status: 'PENDING', deletedAt: null },
+    },
+    include: { approvalRequest: { include: { workflow: true } }, step: true },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
 /** Pending actions past their service level. Drives `approval.slaCheck`. */
 export async function findOverdueActions(now: Date, tx?: Tx) {
   const rows = await handle(tx).approvalAction.findMany({

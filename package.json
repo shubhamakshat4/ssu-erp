@@ -35,7 +35,8 @@
     "verify:phase-9": "cross-env DB_CONNECTION=direct tsx scripts/verify-phase-9.mts",
     "verify:phase-10": "cross-env DB_CONNECTION=direct tsx scripts/verify-phase-10.mts",
     "verify:phase-11": "cross-env DB_CONNECTION=direct tsx scripts/verify-phase-11.mts",
-    "verify:approvals": "cross-env DB_CONNECTION=direct tsx scripts/verify-approvals-ui.mts"
+    "verify:approvals": "cross-env DB_CONNECTION=direct tsx scripts/verify-approvals-ui.mts",
+    "verify:phase-13": "cross-env DB_CONNECTION=direct tsx scripts/verify-phase-13.mts"
   },
   "prisma": {
     "schema": "prisma/schema",

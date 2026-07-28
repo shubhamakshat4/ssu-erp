@@ -1,5 +1,6 @@
 import { ActionForm } from '@/components/action-form';
 import { Field, TextInput, humanise } from '@/components/field';
+import { getConfig } from '@/lib/config';
 import { JOBS } from '@/lib/jobs';
 import { isErr } from '@/lib/result';
 import { getCurrentActor } from '@/lib/session';
@@ -9,7 +10,7 @@ import { getJobRuns } from '@/modules/platform/masterdata/api';
 import { ErrorPanel } from '../error-panel';
 import { Disclosure, Section } from '../section';
 
-import { runJobAction } from './actions';
+import { resetDemoAction, runJobAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -169,6 +170,25 @@ export default async function JobsPage() {
           </div>
         )}
       </Section>
+
+      {getConfig().APP_ENV !== 'production' && canRun && (
+        <Section
+          title="Reset the demo between audiences"
+          description="Removes the leave applications and ledger entries created since the seed, and rebuilds the balances from what remains. The seeded people, structure and configuration are untouched — this undoes the demonstration, not the database."
+        >
+          <Disclosure summary="Reset demo activity">
+            <ActionForm action={resetDemoAction} submitLabel="Reset the demo">
+              <Field
+                label="Type RESET THE DEMO to confirm"
+                htmlFor="reset-confirm"
+                hint="This deletes. The words are here so a click cannot do it by itself."
+              >
+                <TextInput id="reset-confirm" name="confirm" required placeholder="RESET THE DEMO" autoComplete="off" />
+              </Field>
+            </ActionForm>
+          </Disclosure>
+        </Section>
+      )}
     </div>
   );
 }

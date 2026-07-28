@@ -9,6 +9,7 @@ import { PERMISSIONS } from '@/modules/platform/access/api';
 import { signOutAction } from '../(auth)/login/actions';
 
 const NAV = [
+  { href: '/dashboard', label: 'Dashboard', permission: PERMISSIONS.PERSON_READ },
   { href: '/people', label: 'People', permission: PERMISSIONS.PERSON_READ },
   { href: '/employees', label: 'Employees', permission: PERMISSIONS.EMPLOYEE_READ },
   { href: '/leave', label: 'Leave', permission: PERMISSIONS.LEAVE_APPLY },
@@ -16,12 +17,14 @@ const NAV = [
   { href: '/approvals', label: 'Approvals', permission: PERMISSIONS.APPROVAL_READ },
   { href: '/leave/desk', label: 'Leave desk', permission: PERMISSIONS.LEAVE_READ_ALL },
   { href: '/leave/configuration', label: 'Leave rules', permission: PERMISSIONS.LEAVE_TYPE_READ },
+  { href: '/reports', label: 'Reports', permission: PERMISSIONS.LEAVE_BALANCE_READ },
   { href: '/documents', label: 'Documents', permission: PERMISSIONS.DOCUMENT_READ },
   { href: '/organisation', label: 'Organisation', permission: PERMISSIONS.ORG_UNIT_READ },
   { href: '/calendar', label: 'Calendar', permission: PERMISSIONS.CALENDAR_READ },
   { href: '/inbox', label: 'Inbox', permission: PERMISSIONS.PERSON_READ },
   { href: '/jobs', label: 'Jobs', permission: PERMISSIONS.JOB_READ },
   { href: '/audit', label: 'Audit', permission: PERMISSIONS.AUDIT_READ },
+  { href: '/demo-guide', label: 'Demo guide', permission: PERMISSIONS.PERSON_READ },
   { href: '/access', label: 'Access', permission: PERMISSIONS.ROLE_READ },
 ] as const;
 

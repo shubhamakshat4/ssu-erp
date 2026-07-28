@@ -25,6 +25,7 @@ import {
 } from '@/modules/platform/approval/domain/routing';
 import {
   findActiveWorkflow,
+  findAllPending,
   findCommittee,
   findPendingAction,
   findPendingFor,
@@ -845,6 +846,67 @@ function toWorkflowView(workflow: WorkflowWithSteps): ApprovalWorkflowView {
       conditionExpression: step.conditionExpression,
     })),
   };
+}
+
+export interface ApproverBacklog {
+  readonly approverAffiliationId: string;
+  readonly actingForAffiliationId: string | null;
+  readonly waiting: number;
+  readonly overdue: number;
+  /** Age of the oldest request in the queue, in whole days. */
+  readonly oldestDays: number;
+  readonly entityTypes: readonly string[];
+}
+
+/**
+ * Who is holding up what, across the university.
+ *
+ * The pending approvals report (PRD Phase 12) is a report about *approvers*
+ * rather than about requests: an approver with eleven requests, the oldest nine
+ * days old, is the finding. Ageing is measured from when the request reached
+ * them, not from when it was raised — an approver is not accountable for the
+ * time it spent with somebody else.
+ */
+export async function getPendingByApprover(actor: Actor): Promise<Result<readonly ApproverBacklog[]>> {
+  const allowed = requirePermission(actor, PERMISSIONS.APPROVAL_READ);
+  if (isErr(allowed)) return allowed;
+
+  const rows = await findAllPending();
+  const now = Date.now();
+  const byApprover = new Map<string, { waiting: number; overdue: number; oldest: number; types: Set<string>; actingFor: string | null }>();
+
+  for (const row of rows) {
+    const bucket = byApprover.get(row.actorAffiliationId) ?? {
+      waiting: 0,
+      overdue: 0,
+      oldest: 0,
+      types: new Set<string>(),
+      actingFor: row.actingForAffiliationId,
+    };
+
+    bucket.waiting += 1;
+    const ageDays = Math.floor((now - row.createdAt.getTime()) / 86_400_000);
+    bucket.oldest = Math.max(bucket.oldest, ageDays);
+    bucket.types.add(row.approvalRequest.entityType);
+    if (row.step.slaHours !== null && now > row.createdAt.getTime() + row.step.slaHours * 3_600_000) {
+      bucket.overdue += 1;
+    }
+
+    byApprover.set(row.actorAffiliationId, bucket);
+  }
+
+  return ok(
+    [...byApprover.entries()]
+      .map(([approverAffiliationId, bucket]) => ({
+        approverAffiliationId,
+        actingForAffiliationId: bucket.actingFor,
+        waiting: bucket.waiting,
+        overdue: bucket.overdue,
+        oldestDays: bucket.oldest,
+        entityTypes: [...bucket.types],
+      }))
+      .sort((a, b) => b.overdue - a.overdue || b.oldestDays - a.oldestDays || b.waiting - a.waiting),
+  );
 }
 
 export async function getWorkflows(actor: Actor): Promise<Result<readonly ApprovalWorkflowView[]>> {
