@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  allocateDaysToPlan,
   applyConsecutiveLimit,
   describeOverflowPlan,
   resolveOverflow,
@@ -201,5 +202,71 @@ describe('toOverflowChain — the step the obvious code gets wrong', () => {
     const steps = toOverflowChain([{ code: 'SL', deductsFromBalance: true }], new Map());
     expect(steps).toEqual([{ code: 'SL', available: 0 }]);
     expect(resolveOverflow(2, steps).unmetDays).toBe(2);
+  });
+});
+
+describe('allocateDaysToPlan — which days, not just how many', () => {
+  const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const full = (iso: string) => ({
+    date: d(iso),
+    dayType: 'FULL' as const,
+    chargedDays: 1,
+    holidayName: null,
+  });
+
+  it('charges the days in order across the plan', () => {
+    const plan = resolveOverflow(4, [
+      { code: 'SL', available: 2 },
+      { code: 'LWP', available: null },
+    ]);
+    const allocated = allocateDaysToPlan(
+      [full('2026-03-02'), full('2026-03-03'), full('2026-03-04'), full('2026-03-05')],
+      plan,
+    );
+    expect(allocated.map((day) => day.chargedToCode)).toEqual(['SL', 'SL', 'LWP', 'LWP']);
+  });
+
+  it('leaves a holiday charged to nothing at all', () => {
+    const plan = resolveOverflow(2, [{ code: 'CL', available: 10 }]);
+    const allocated = allocateDaysToPlan(
+      [
+        full('2026-03-02'),
+        { date: d('2026-03-03'), dayType: 'HOLIDAY_EXCLUDED', chargedDays: 0, holidayName: 'Holi' },
+        full('2026-03-04'),
+      ],
+      plan,
+    );
+    expect(allocated.map((day) => day.chargedToCode)).toEqual(['CL', null, 'CL']);
+    expect(allocated[1]?.holidayName).toBe('Holi');
+  });
+
+  it('charges a half day to one type rather than splitting it across two', () => {
+    const plan = resolveOverflow(1.5, [
+      { code: 'CL', available: 1 },
+      { code: 'LWP', available: null },
+    ]);
+    const allocated = allocateDaysToPlan(
+      [full('2026-03-02'), { ...full('2026-03-03'), dayType: 'HALF' as const, chargedDays: 0.5 }],
+      plan,
+    );
+    expect(allocated.map((day) => day.chargedToCode)).toEqual(['CL', 'LWP']);
+  });
+
+  it('is the auditable form of the acceptance criterion’s three-way split', () => {
+    const plan = resolveOverflow(7, [
+      { code: 'SL', available: 4 },
+      { code: 'EL', available: 2 },
+      { code: 'LWP', available: null },
+    ]);
+    const days = ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08'].map(full);
+    expect(allocateDaysToPlan(days, plan).map((day) => day.chargedToCode)).toEqual([
+      'SL',
+      'SL',
+      'SL',
+      'SL',
+      'EL',
+      'EL',
+      'LWP',
+    ]);
   });
 });

@@ -44,6 +44,10 @@ const EMPLOYEE: PermissionCode[] = [
   // Everyone sees the leave rules that apply to them. A policy nobody can
   // read is one HR ends up explaining by email.
   P.LEAVE_TYPE_READ,
+  // Everyone applies for their own leave and reads their own balance. Scope
+  // narrows those to SELF; the permission is what makes the screen exist.
+  P.LEAVE_APPLY,
+  P.LEAVE_BALANCE_READ,
 ];
 
 /** A line manager: their own team, plus approvals. */
@@ -52,6 +56,8 @@ const MANAGER: PermissionCode[] = [
   P.PERSON_IDENTIFIER_READ,
   P.APPROVAL_ACT,
   P.APPROVAL_DELEGATE,
+  // An approver has to see the applicant's balance and history to decide.
+  P.LEAVE_READ_ALL,
 ];
 
 /** Day-to-day HR operations. Sees personal identifiers masked. */
@@ -92,6 +98,10 @@ const HR_MANAGER: PermissionCode[] = [
   P.NUMBERING_SCHEME_READ,
   P.AUDIT_READ,
   P.LEAVE_TYPE_MANAGE,
+  P.LEAVE_READ_ALL,
+  P.LEAVE_APPLY_ON_BEHALF,
+  P.LEAVE_CANCEL_ANY,
+  P.LEAVE_BALANCE_ADJUST,
 ];
 
 export const ROLE_DEFINITIONS: {

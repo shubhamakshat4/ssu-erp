@@ -27,6 +27,45 @@ export {
 } from '@/modules/business/leave/application/leave-config.service';
 
 export {
+  registerLeaveSubscriptions,
+  resetLeaveSubscriptions,
+} from '@/modules/business/leave/application/leave-subscriptions';
+
+export {
+  LEAVE_APPLICATION_STATUSES,
+  applyApprovalDecision,
+  cancelApplication,
+  exerciseDiscretion,
+  getApplication,
+  getApproverContext,
+  previewApplication,
+  searchLeave,
+  submitApplication,
+  type ApplyInput,
+  type ApproverContext,
+  type LeaveApplicationDayView,
+  type LeaveApplicationPreview,
+  type LeaveApplicationStatus,
+  type LeaveApplicationView,
+  type LeaveSearchInput,
+} from '@/modules/business/leave/application/leave-application.service';
+
+export {
+  LEAVE_TRANSACTION_TYPES,
+  adjustBalance,
+  getBalances,
+  getLedger,
+  type LeaveBalanceView,
+  type LedgerEntryView,
+  type LeaveTransactionType,
+} from '@/modules/business/leave/application/leave-ledger.service';
+
+export {
+  allocateDaysToPlan,
+  type AllocatedDay,
+} from '@/modules/business/leave/domain/overflow';
+
+export {
   applyCap,
   calculateAccrual,
   calculateEncashment,

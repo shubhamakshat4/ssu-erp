@@ -166,6 +166,10 @@ model LeaveType {
   eligibility     LeaveTypeEligibility[]
   combinationsAsA LeaveTypeCombination[] @relation("combination_a")
   combinationsAsB LeaveTypeCombination[] @relation("combination_b")
+  applications    LeaveApplication[]
+  chargedDays     LeaveApplicationDay[]
+  ledgerEntries   LeaveLedger[]
+  balances        LeaveBalance[]
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -250,4 +254,231 @@ model LeaveTypeCombination {
   @@unique([leaveTypeAId, leaveTypeBId])
   @@index([leaveTypeBId])
   @@map("leave_type_combination")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 10 — applications, and the ledger they move.
+// ---------------------------------------------------------------------------
+
+enum LeaveApplicationStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  RETURNED
+  CANCELLED
+  WITHDRAWN
+}
+
+enum HalfDaySession {
+  FIRST
+  SECOND
+}
+
+enum LeaveDayType {
+  FULL
+  HALF
+  HOLIDAY_EXCLUDED
+  WEEKLY_OFF
+}
+
+/// Every way days can enter or leave a balance.
+///
+/// There is deliberately no RESERVE. A reservation is not a transaction, it is
+/// a pending application. Writing one to an append-only ledger would mean
+/// writing its reversal on every rejection, and the ledger would fill with
+/// pairs that cancel out. `leave_balance.reserved` is derived from the pending
+/// applications instead, and reconciles against them.
+enum LeaveTransactionType {
+  OPENING
+  CREDIT
+  ACCRUAL
+  DEBIT
+  REVERSAL
+  LAPSE
+  CAP_WITHHELD
+  ENCASHMENT
+  ADJUSTMENT
+  TRANSFER_IN
+}
+
+model LeaveApplication {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// platform/affiliation. Plain UUID, no relation: cross-module.
+  affiliationId String    @map("affiliation_id") @db.Uuid
+  leaveTypeId   String    @map("leave_type_id") @db.Uuid
+  leaveType     LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  fromDate       DateTime        @map("from_date") @db.Date
+  toDate         DateTime        @map("to_date") @db.Date
+  isHalfDay      Boolean         @default(false) @map("is_half_day")
+  halfDaySession HalfDaySession? @map("half_day_session")
+
+  /// Calendar days in the range, and what the balance is actually charged.
+  /// Both are stored because the difference is the answer to "why four days?"
+  totalDays   Decimal @map("total_days") @db.Decimal(6, 2)
+  workingDays Decimal @map("working_days") @db.Decimal(6, 2)
+
+  reason             String?
+  contactDuringLeave String? @map("contact_during_leave")
+  /// ASM-11 — why the other cadre needs a type intended for this one.
+  justification      String?
+
+  /// platform/affiliation. The colleague covering the duties.
+  relieverAffiliationId String? @map("reliever_affiliation_id") @db.Uuid
+  handoverNotes         String? @map("handover_notes")
+
+  /// platform/document.
+  documentId     String? @map("document_id") @db.Uuid
+  bondDocumentId String? @map("bond_document_id") @db.Uuid
+
+  status LeaveApplicationStatus @default(DRAFT)
+
+  /// platform/approval.
+  approvalRequestId String? @map("approval_request_id") @db.Uuid
+
+  /// How the days were split across the fallback chain, as planned at
+  /// submission. The per-day rows below are what actually happened.
+  overflowPlan Json? @map("overflow_plan")
+
+  isEmergency     Boolean @default(false) @map("is_emergency")
+  emergencyReason String? @map("emergency_reason")
+
+  /// ASM-08 — the approving authority's recorded discretion beyond the limit.
+  authorityOverride       Boolean @default(false) @map("authority_override")
+  authorityOverrideReason String? @map("authority_override_reason")
+
+  /// An extension is a new application, linked. Never an edit of the original.
+  parentApplicationId String?            @map("parent_application_id") @db.Uuid
+  parent              LeaveApplication?  @relation("extension", fields: [parentApplicationId], references: [id])
+  extensions          LeaveApplication[] @relation("extension")
+
+  /// ASM-15 — chooses which sabbatical route the approval takes.
+  externalAssignment Boolean @default(false) @map("external_assignment")
+
+  cancelledBy        String?   @map("cancelled_by") @db.Uuid
+  cancellationReason String?   @map("cancellation_reason")
+  cancelledAt        DateTime? @map("cancelled_at") @db.Timestamptz(6)
+
+  days LeaveApplicationDay[]
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?   @map("created_by") @db.Uuid
+  updatedBy String?   @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([affiliationId, status])
+  @@index([affiliationId, fromDate])
+  @@index([leaveTypeId, status])
+  @@index([approvalRequestId])
+  @@index([status, fromDate])
+  @@map("leave_application")
+}
+
+/// One row per day of the range.
+///
+/// This table is what makes the holiday rule and the overflow plan auditable.
+/// "Why was I charged four days for a five-day leave?" is answered by five rows,
+/// one of them a named holiday charged at nothing — not by re-running the
+/// calculation against a calendar that may have changed since.
+model LeaveApplicationDay {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  applicationId String           @map("application_id") @db.Uuid
+  application   LeaveApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  date    DateTime     @db.Date
+  dayType LeaveDayType @map("day_type")
+
+  /// Which type this day was actually charged to — the overflow plan, per day.
+  chargedLeaveTypeId String?    @map("charged_leave_type_id") @db.Uuid
+  chargedLeaveType   LeaveType? @relation(fields: [chargedLeaveTypeId], references: [id])
+  chargedDays        Decimal    @default(0) @map("charged_days") @db.Decimal(4, 2)
+
+  /// The holiday's name, as it stood on the day the leave was taken.
+  holidayName String? @map("holiday_name")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@unique([applicationId, date])
+  @@index([date])
+  @@map("leave_application_day")
+}
+
+/// The source of truth. Append only.
+///
+/// Nothing here is ever updated or deleted. A cancelled leave produces a
+/// REVERSAL row beside the DEBIT, not the absence of one — an employee asking
+/// why their balance changed has to be able to see both halves.
+model LeaveLedger {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  affiliationId String    @map("affiliation_id") @db.Uuid
+  leaveTypeId   String    @map("leave_type_id") @db.Uuid
+  leaveType     LeaveType @relation(fields: [leaveTypeId], references: [id])
+  year          Int
+
+  transactionDate DateTime             @map("transaction_date") @db.Date
+  transactionType LeaveTransactionType @map("transaction_type")
+
+  /// Signed. A debit is negative and a credit positive, so a balance is a sum.
+  days Decimal @db.Decimal(8, 2)
+
+  /// What caused it — an application, a job run, an adjustment.
+  referenceType String? @map("reference_type") @db.VarChar(64)
+  referenceId   String? @map("reference_id") @db.Uuid
+
+  reason String?
+
+  /// The running balance after this row, for the ledger view. Derived, and
+  /// checked against a recomputation by the reconciliation in Phase 11.
+  balanceAfter Decimal @map("balance_after") @db.Decimal(8, 2)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@index([affiliationId, leaveTypeId, year])
+  @@index([affiliationId, year])
+  @@index([referenceType, referenceId])
+  @@index([transactionDate])
+  @@map("leave_ledger")
+}
+
+/// A materialised view of the ledger. Never authoritative.
+///
+/// Kept because a balance screen that summed the ledger on every page load
+/// would read thousands of rows to render one card. `reserved` is the
+/// exception: it comes from the pending applications rather than the ledger,
+/// because a reservation is not a transaction.
+model LeaveBalance {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  affiliationId String    @map("affiliation_id") @db.Uuid
+  leaveTypeId   String    @map("leave_type_id") @db.Uuid
+  leaveType     LeaveType @relation(fields: [leaveTypeId], references: [id])
+  year          Int
+
+  openingBalance Decimal @default(0) @map("opening_balance") @db.Decimal(8, 2)
+  credited       Decimal @default(0) @db.Decimal(8, 2)
+  availed        Decimal @default(0) @db.Decimal(8, 2)
+  encashed       Decimal @default(0) @db.Decimal(8, 2)
+  lapsed         Decimal @default(0) @db.Decimal(8, 2)
+  adjusted       Decimal @default(0) @db.Decimal(8, 2)
+  /// Days held by pending applications. Not in the ledger; derived from them.
+  reserved       Decimal @default(0) @db.Decimal(8, 2)
+  closingBalance Decimal @default(0) @map("closing_balance") @db.Decimal(8, 2)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.Uuid
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@unique([affiliationId, leaveTypeId, year])
+  @@index([affiliationId, year])
+  @@map("leave_balance")
 }

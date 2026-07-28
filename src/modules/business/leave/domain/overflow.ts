@@ -164,6 +164,54 @@ export function toOverflowChain(
   }));
 }
 
+/** One day of the range, with the type it ends up charged to. */
+export interface AllocatedDay {
+  readonly date: Date;
+  readonly dayType: 'FULL' | 'HALF' | 'HOLIDAY_EXCLUDED' | 'WEEKLY_OFF';
+  readonly chargedDays: number;
+  readonly holidayName: string | null;
+  /** Null for a day that costs nothing — a holiday, a weekly off. */
+  readonly chargedToCode: string | null;
+}
+
+/**
+ * Turns the plan into one row per day.
+ *
+ * The plan says "four days sick, two earned, one without pay". This says *which*
+ * days, in order, and that is what makes the whole thing auditable a year later:
+ * "why was the last day of my sick leave unpaid" is answered by a row, not by
+ * re-running a calculation against balances that have since moved.
+ *
+ * Days are consumed in date order, which is the only order anyone would expect.
+ */
+export function allocateDaysToPlan(
+  days: readonly {
+    readonly date: Date;
+    readonly dayType: 'FULL' | 'HALF' | 'HOLIDAY_EXCLUDED' | 'WEEKLY_OFF';
+    readonly chargedDays: number;
+    readonly holidayName: string | null;
+  }[],
+  plan: OverflowPlan,
+): readonly AllocatedDay[] {
+  const remaining = plan.segments.map((segment) => ({ code: segment.code, left: segment.days }));
+  let index = 0;
+
+  return days.map((day) => {
+    if (day.chargedDays <= 0) return { ...day, chargedToCode: null };
+
+    // Advance past segments that are spent. A day never splits across two
+    // types: charging half a day to sick leave and half to LWP would be a row
+    // nobody could act on, and the plan is built in whole and half days anyway.
+    while (index < remaining.length && (remaining[index]?.left ?? 0) <= 0) index += 1;
+
+    const segment = remaining[index];
+    if (segment === undefined) return { ...day, chargedToCode: null };
+
+    segment.left = round(segment.left - day.chargedDays);
+    return { ...day, chargedToCode: segment.code };
+  });
+}
+
 /** "4 days SL, 2 days EL, 1 day LWP" — the sentence the applicant reads. */
 export function describeOverflowPlan(plan: OverflowPlan): string {
   if (plan.segments.length === 0) return 'nothing to charge';

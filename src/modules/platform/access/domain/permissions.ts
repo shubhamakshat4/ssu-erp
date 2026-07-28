@@ -84,6 +84,12 @@ export const PERMISSIONS = {
   // business/leave
   LEAVE_TYPE_READ: 'leave.leave_type.read',
   LEAVE_TYPE_MANAGE: 'leave.leave_type.manage',
+  LEAVE_APPLY: 'leave.application.apply',
+  LEAVE_READ_ALL: 'leave.application.read_all',
+  LEAVE_APPLY_ON_BEHALF: 'leave.application.apply_on_behalf',
+  LEAVE_CANCEL_ANY: 'leave.application.cancel_any',
+  LEAVE_BALANCE_READ: 'leave.balance.read',
+  LEAVE_BALANCE_ADJUST: 'leave.balance.adjust',
 
   // platform/access — administering access itself
   ROLE_READ: 'access.role.read',

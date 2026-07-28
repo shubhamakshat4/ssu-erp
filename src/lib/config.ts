@@ -74,6 +74,13 @@ const configSchema = z
      */
     DB_CONNECTION: z.enum(['pooled', 'direct']).default('pooled'),
 
+    /**
+     * Set by Next.js, not by us. Read here rather than at the point of use
+     * because guardrail 9 admits no exception: the edge runtime has no
+     * database and no event bus, so startup work has to know which it is in.
+     */
+    NEXT_RUNTIME: z.enum(['nodejs', 'edge']).optional(),
+
     FILE_STORAGE_DRIVER: z.enum(FILE_STORAGE_DRIVERS).default('postgres'),
     NOTIFICATION_DRIVER: z.enum(NOTIFICATION_DRIVERS).default('inapp'),
 
