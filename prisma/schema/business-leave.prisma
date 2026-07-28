@@ -154,6 +154,15 @@ model LeaveType {
   /// platform/approval workflow code. No relation: cross-module.
   approvalWorkflowCode String? @map("approval_workflow_code") @db.VarChar(64)
 
+  /// The share of a department's teaching staff that must remain present.
+  ///
+  /// Policy 3.4(f) asks for a warning — not a block — when approving summer
+  /// vacation would leave a department below half its teaching strength. The
+  /// half is a rule, so it is a column: a literal 0.5 in the engine is exactly
+  /// what guardrail 7 forbids. Null means the type has no presence requirement,
+  /// which is every type but this one.
+  minPresenceRatio Decimal? @map("min_presence_ratio") @db.Decimal(4, 3)
+
   eligibility     LeaveTypeEligibility[]
   combinationsAsA LeaveTypeCombination[] @relation("combination_a")
   combinationsAsB LeaveTypeCombination[] @relation("combination_b")

@@ -27,6 +27,73 @@ export {
 } from '@/modules/business/leave/application/leave-config.service';
 
 export {
+  applyCap,
+  calculateAccrual,
+  calculateEncashment,
+  calculateProration,
+  calculateYearEnd,
+  hasLapsed,
+  lapseDateFor,
+  roundToHalf,
+  type AccrualEntry,
+  type AccrualResult,
+  type CapResult,
+  type EncashmentResult,
+  type ProrationResult,
+  type YearEndResult,
+} from '@/modules/business/leave/domain/accrual';
+
+export {
+  HALF_DAY_SESSIONS,
+  LEAVE_DAY_TYPES,
+  calculateLeaveDays,
+  type ClassifiedDay,
+  type HalfDayRequest,
+  type HalfDaySession,
+  type LeaveDayCalculation,
+  type LeaveDayDetail,
+  type LeaveDayType,
+} from '@/modules/business/leave/domain/day-count';
+
+export {
+  evaluateEligibility,
+  getEligibleLeaveTypes,
+  serviceMonths,
+  serviceYears,
+  type EligibilitySubject,
+  type EligibilityVerdict,
+} from '@/modules/business/leave/domain/eligibility';
+
+export {
+  applyConsecutiveLimit,
+  describeOverflowPlan,
+  resolveOverflow,
+  toOverflowChain,
+  type ConsecutiveLimitOutcome,
+  type OverflowPlan,
+  type OverflowSegment,
+  type OverflowStep,
+} from '@/modules/business/leave/domain/overflow';
+
+export {
+  VALIDATION_SEVERITIES,
+  abutsOrOverlaps,
+  validateApplication,
+  type ApplicationInput,
+  type NeighbouringLeave,
+  type ValidationContext,
+  type ValidationProblem,
+  type ValidationResult,
+  type ValidationSeverity,
+} from '@/modules/business/leave/domain/validation';
+
+export {
+  checkVacationQuota,
+  type QuotaInput,
+  type QuotaResult,
+} from '@/modules/business/leave/domain/vacation-quota';
+
+export {
   CADRE_ENFORCEMENTS,
   CREDIT_METHODS,
   ENTITLEMENT_SOURCES,

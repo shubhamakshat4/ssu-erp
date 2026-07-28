@@ -31,7 +31,8 @@
     "db:studio": "prisma studio",
     "seed": "cross-env DB_CONNECTION=direct tsx prisma/seed/index.ts",
     "seed:reset": "prisma migrate reset --force",
-    "verify:phase-8": "cross-env DB_CONNECTION=direct tsx scripts/verify-phase-8.mts"
+    "verify:phase-8": "cross-env DB_CONNECTION=direct tsx scripts/verify-phase-8.mts",
+    "verify:phase-9": "cross-env DB_CONNECTION=direct tsx scripts/verify-phase-9.mts"
   },
   "prisma": {
     "schema": "prisma/schema",

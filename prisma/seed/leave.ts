@@ -67,6 +67,7 @@ interface LeaveTypeSeed {
   requiresBond?: boolean;
   fallbackLeaveTypeCode?: string;
   approvalWorkflowCode?: string;
+  minPresenceRatio?: number;
   note?: string;
   eligibility: EligibilitySeed[];
 }
@@ -127,6 +128,7 @@ function toRow(seed: LeaveTypeSeed) {
     requiresBond: seed.requiresBond ?? false,
     fallbackLeaveTypeCode: seed.fallbackLeaveTypeCode ?? null,
     approvalWorkflowCode: seed.approvalWorkflowCode ?? null,
+    minPresenceRatio: seed.minPresenceRatio ?? null,
   };
 }
 

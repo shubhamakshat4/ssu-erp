@@ -124,6 +124,7 @@ function toConfig(row: LeaveTypeRow): LeaveTypeConfig {
     requiresBond: row.requiresBond,
     fallbackLeaveTypeCode: row.fallbackLeaveTypeCode,
     approvalWorkflowCode: row.approvalWorkflowCode,
+    minPresenceRatio: toNumber(row.minPresenceRatio),
     eligibility: row.eligibility.map(toEligibility),
   };
 }
@@ -241,6 +242,7 @@ export interface LeaveTypeInput {
   readonly requiresBond?: boolean;
   readonly fallbackLeaveTypeCode?: string | null;
   readonly approvalWorkflowCode?: string | null;
+  readonly minPresenceRatio?: number | null;
   readonly eligibility?: readonly EligibilityRuleInput[];
 }
 
@@ -289,6 +291,7 @@ function toRow(input: LeaveTypeInput, actorId: string | null) {
     requiresBond: input.requiresBond ?? false,
     fallbackLeaveTypeCode: input.fallbackLeaveTypeCode ?? null,
     approvalWorkflowCode: input.approvalWorkflowCode ?? null,
+    minPresenceRatio: input.minPresenceRatio ?? null,
     updatedBy: actorId,
   };
 }

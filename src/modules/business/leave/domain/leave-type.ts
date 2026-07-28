@@ -110,6 +110,8 @@ export interface LeaveTypeConfig {
 
   readonly fallbackLeaveTypeCode: string | null;
   readonly approvalWorkflowCode: string | null;
+  /** The share of teaching staff a department must keep present (policy 3.4(f)). */
+  readonly minPresenceRatio: number | null;
 
   readonly eligibility: readonly LeaveEligibilityRule[];
 }

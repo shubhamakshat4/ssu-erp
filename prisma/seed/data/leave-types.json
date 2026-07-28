@@ -271,7 +271,8 @@
           ]
         }
       ],
-      "fallbackLeaveTypeCode": "LWP"
+      "fallbackLeaveTypeCode": "LWP",
+      "minPresenceRatio": 0.5
     },
     {
       "code": "SABL",
