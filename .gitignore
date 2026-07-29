@@ -52,3 +52,6 @@ seed-run.log
 
 # Local dev server log
 dev-server.log
+
+# Onboarding handout — contains live credentials, never commit
+handout.local.md
