@@ -49,3 +49,6 @@ skills-lock.json
 
 # Seeder run logs
 seed-run.log
+
+# Local dev server log
+dev-server.log
