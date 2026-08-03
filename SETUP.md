@@ -1,8 +1,12 @@
 # Running this locally
 
 Sri Sri University — NextGen ERP, Release 1. About fifteen minutes from a clone
-to a working demo. The database is shared and already seeded, so there is no
-seeding step to wait through.
+to a working demo.
+
+There are two ways to run it. **Local PostgreSQL is the recommended one** and
+the one a live demonstration should use — it is roughly sixty times faster and
+does not need the internet. The shared Neon database is there for when you
+genuinely need to see the same data as everybody else.
 
 > **Never load real employee data into this system.** It is a proof of concept
 > and it holds invented people only. If you find a real name in it, stop and
@@ -15,6 +19,7 @@ seeding step to wait through.
 | | Version | Check with |
 |---|---|---|
 | Node.js | 20.11 or newer | `node -v` |
+| PostgreSQL | 16 or newer — for the recommended local setup | `psql --version` |
 | pnpm | 9 or newer | `pnpm -v` — install with `npm i -g pnpm` |
 | Git | any recent | `git --version` |
 
@@ -35,25 +40,68 @@ cp .env.example .env
 Now fill it in. **Nobody sends you a `.env` file and you never commit one** — it
 is in `.gitignore` for good reason.
 
-### 3a. The shared database — you will be sent three values
+### 3a. The database — pick one
 
-Everyone on this team works against **one** database. You will be sent these
-three values through the team password manager, not by chat or email:
+#### Local PostgreSQL (recommended)
+
+Measured on this project, same seeder, same 253 people:
+
+| | Neon (remote) | Local |
+|---|---|---|
+| Full seed | 39 minutes | **39 seconds** |
+| `verify:phase-13` | several minutes | **11 seconds** |
+| Page load, warm | 15–30s cold start | **under 1 second** |
+
+Nothing in the application changed to get that. It is all network latency: a
+round trip to Neon is 50–500ms, to `localhost` it is under a millisecond, and a
+single `createEmployee` makes a dozen of them inside one transaction.
+
+Install PostgreSQL 16 or later — <https://www.postgresql.org/download/windows/>,
+or `brew install postgresql@16` on a Mac — then:
+
+```bash
+createdb ssu_erp
+```
+
+Both URLs point at the same instance. There is no pooler, so no `pgbouncer`
+flag and no pooled/direct distinction to keep straight:
 
 ```env
-DATABASE_URL="postgresql://…@ep-xxx-pooler.region.aws.neon.tech/ssu_erp?…"
-DIRECT_URL="postgresql://…@ep-xxx.region.aws.neon.tech/ssu_erp?…"
+DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/ssu_erp"
+DIRECT_URL="postgresql://postgres:postgres@127.0.0.1:5432/ssu_erp"
+```
+
+Generate your own `ENCRYPTION_KEY` — your database, your key:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Then follow steps 4 and 5, seeding included. It takes under a minute.
+
+#### The shared Neon database
+
+Use this when you need to see the same data as the rest of the team. You will
+be sent three values through the team password manager — never by chat or
+email:
+
+```env
+DATABASE_URL="postgresql://…@ep-xxx-pooler.region.aws.neon.tech/…?…&pgbouncer=true"
+DIRECT_URL="postgresql://…@ep-xxx.region.aws.neon.tech/…"
 ENCRYPTION_KEY="…"
 ```
 
-Both URLs are needed. Prisma runs migrations over the direct host and the
+Both URLs are needed here. Prisma runs migrations over the direct host and the
 application runs over the pooler; with only one of them, migrations fail
 confusingly.
 
-`ENCRYPTION_KEY` must be **exactly** the one the shared database was seeded
-with. A different key does not throw an error — it silently makes every
-Aadhaar, PAN and passport in the database unreadable, and you will not notice
-until you open a person record.
+`ENCRYPTION_KEY` must be **exactly** the one that database was seeded with. A
+different key does not throw an error — it silently makes every Aadhaar, PAN and
+passport in the database unreadable, and you will not notice until you open a
+person record.
+
+Skip the seed on this one, and read *Sharing a database* below before you run
+anything.
 
 ### 3b. Generate your own AUTH_SECRET
 
@@ -73,12 +121,22 @@ pnpm db:deploy      # applies the migrations
 pnpm db:generate    # generates the Prisma client
 ```
 
-## 5. Skip the seed
+## 5. Seed it
 
-The shared database is already seeded — 253 people, 36 scenarios, 911
-historical leave applications. **Do not run `pnpm seed`.**
+**On your own local database:**
 
-Check it is there:
+```bash
+pnpm seed
+```
+
+Under a minute. It prints the demo logins and all 36 scenarios with the names
+it generated — keep that output, it is your demo script. It should end with
+`every balance reconciles against its ledger — 0 discrepancies`.
+
+**On the shared Neon database:** it is already seeded with 253 people, 36
+scenarios and 917 historical applications. **Do not run `pnpm seed`.**
+
+Either way, check it:
 
 ```bash
 pnpm verify:phase-13
@@ -93,10 +151,10 @@ prove the job recognises the seeded rows and skips them. That is the point of
 the check, and it leaves a row in the job run history. Harmless, but it is why
 you should not run it in a loop.
 
-> For the record, seeding from empty takes about 40 minutes. It is slow on
-> purpose — every person is created through the real service layer so audit
-> entries, validations and domain events fire exactly as they will in use. Only
-> whoever owns the database ever needs to do it.
+> Seeding goes through the real service layer for all 253 people, so audit
+> entries, validations and domain events fire exactly as they will in use. That
+> is why it takes 39 seconds locally rather than one — and why it took 39
+> minutes against Neon, where the same work was 25,000 network round trips.
 
 ## 6. Run it
 
@@ -106,16 +164,22 @@ pnpm dev
 
 Open <http://localhost:3000>.
 
-The first page load takes 15–30 seconds. That is Turbopack compiling the route
-and Neon waking from scale-to-zero, not the application being slow. After that
-it is quick.
+On local Postgres the first load of a page takes a second or two while
+Turbopack compiles it, then under a second thereafter.
+
+On Neon, expect 15–30 seconds the first time: Turbopack compiling *and* the
+database waking from scale-to-zero. This is the single best reason to use a
+local database for anything you are demonstrating in front of people.
 
 ---
 
 ## Sharing a database: what this means for you
 
-The database is already set up and already seeded. Most of you will never run a
-migration or a seed against it.
+**Skip this section entirely if you are on a local database.** None of it
+applies — it is yours, and you can do what you like to it.
+
+The shared Neon database is already set up and already seeded. Most of you will
+never run a migration or a seed against it.
 
 **Do not run these.** They affect everyone, immediately:
 

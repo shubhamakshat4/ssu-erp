@@ -27,19 +27,20 @@ import type { DemoStructure } from './structure';
 /**
  * How many hires run at once.
  *
- * One. Not for want of trying: the work is latency-bound, so parallelism ought
- * to help, and a short burst of twelve at six-way concurrency does run twice as
- * fast. Sustained across a hundred and eighty it does not — Neon's free tier
- * answers "Response from the Engine was empty" partway through, and it did so
- * again at three-way with four retries apiece. Each hire is an interactive
- * transaction holding a connection for a dozen round trips, and the endpoint
- * will not carry several of those at once for minutes on end.
+ * This was one, and had to be: against a remote database each hire is an
+ * interactive transaction holding a connection for a dozen round trips, and
+ * Neon's free tier answered "Response from the Engine was empty" partway
+ * through a run at both six-way and three-way concurrency.
  *
- * So the population takes about seven minutes. That is the honest cost of
- * seeding through the service layer against this database, and a seed that
- * finishes slowly beats one that dies at person 47.
+ * Against a local instance the constraint is gone — the round trips cost
+ * microseconds rather than half a second, and the connection limit is whatever
+ * postgresql.conf says. Four is deliberate rather than maximal: employee
+ * numbers come from a numbering scheme that serialises on a row lock, so past
+ * a handful of writers the extra ones queue behind it anyway.
+ *
+ * Lower it back to 1 if you ever point this at a remote database again.
  */
-export const CONCURRENCY = 1;
+export const CONCURRENCY = 4;
 
 export const EMAIL_DOMAIN = 'srisriuniversity.edu.in';
 

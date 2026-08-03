@@ -55,3 +55,10 @@ dev-server.log
 
 # Onboarding handout — contains live credentials, never commit
 handout.local.md
+
+# Neon connection kept for the deployed instance
+.env.neon.backup
+
+# Local seed and dev logs
+seed-local.log
+dev-local.log
